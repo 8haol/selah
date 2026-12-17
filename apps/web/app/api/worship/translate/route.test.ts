@@ -57,7 +57,7 @@ describe('POST /api/worship/translate', () => {
       output: {
         sections: [{
           id: 'V',
-          lines: ['The LORD is my shepherd', 'I shall not want', 'Amazing grace', 'ignored', 'surplus'],
+          lines: ['The Lord is my shepherd', 'I lack nothing', 'Amazing grace', 'ignored', 'surplus'],
         }],
       },
     } as never)
@@ -67,11 +67,12 @@ describe('POST /api/worship/translate', () => {
     expect(body.ok).toBe(true)
     expect(body.result.sections).toEqual([{
       id: 'V',
-      lines: ['The LORD is my shepherd', 'I shall not want', '', ''],
+      lines: ['The Lord is my shepherd', 'I lack nothing', '', ''],
     }])
     const prompt = JSON.stringify(vi.mocked(generateText).mock.calls[0]?.[0])
     expect(prompt).toContain('耶和华是我的牧者')
-    expect(prompt).toContain('projection')
+    expect(prompt).toContain('Plain, modern')
+    expect(prompt).toContain('thou')
   })
 
   it('turns a model failure into a short message', async () => {

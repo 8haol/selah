@@ -13,13 +13,13 @@ describe('alignGlosses', () => {
     const verse = sections[0]!.lines.map((l) => l.zh)
     const glosses = alignGlosses(
       [...verse, 'Amazing grace'],
-      ['The LORD is my shepherd', 'I shall not want', 'He maketh me to lie down in green pastures', 'He leadeth me beside the still waters', 'Amazing grace'],
+      ['The Lord is my shepherd', 'I lack nothing', 'He makes me lie down in green pastures', 'He leads me beside quiet waters', 'Amazing grace'],
     )
     expect(glosses).toEqual([
-      'The LORD is my shepherd',
-      'I shall not want',
-      'He maketh me to lie down in green pastures',
-      'He leadeth me beside the still waters',
+      'The Lord is my shepherd',
+      'I lack nothing',
+      'He makes me lie down in green pastures',
+      'He leads me beside quiet waters',
       '',
     ])
     expect(lineNeedsGloss('')).toBe(false)
@@ -28,21 +28,21 @@ describe('alignGlosses', () => {
   })
 
   it('pads a short answer and drops a surplus line', () => {
-    expect(alignGlosses(['耶和华是我的牧者', '我必不致缺乏'], ['The LORD is my shepherd'])).toEqual(['The LORD is my shepherd', ''])
-    expect(alignGlosses(['耶和华是我的牧者'], ['The LORD is my shepherd', 'extra'])).toEqual(['The LORD is my shepherd'])
+    expect(alignGlosses(['耶和华是我的牧者', '我必不致缺乏'], ['The Lord is my shepherd'])).toEqual(['The Lord is my shepherd', ''])
+    expect(alignGlosses(['耶和华是我的牧者'], ['The Lord is my shepherd', 'extra'])).toEqual(['The Lord is my shepherd'])
   })
 })
 
 describe('applyGlosses', () => {
-  const block = () => newBlock('verse', '耶和华是我的牧者\n我必不致缺乏', 'The LORD is my shepherd')
+  const block = () => newBlock('verse', '耶和华是我的牧者\n我必不致缺乏', 'The Lord is my shepherd')
 
   it('fills only the empty line and leaves English the user already typed', () => {
     const { blocks, filled, kept } = applyGlosses(
       [block()],
-      [{ id: 'V', lines: ['A different line', 'I shall not want'] }],
+      [{ id: 'V', lines: ['A different line', 'I lack nothing'] }],
       'fill',
     )
-    expect(blocks[0]!.english).toBe('The LORD is my shepherd\nI shall not want')
+    expect(blocks[0]!.english).toBe('The Lord is my shepherd\nI lack nothing')
     expect(filled).toBe(1)
     expect(kept).toBe(1)
   })
@@ -50,25 +50,25 @@ describe('applyGlosses', () => {
   it('replace overwrites, but a blank gloss does not erase an existing line', () => {
     const replaced = applyGlosses(
       [block()],
-      [{ id: 'V', lines: ['He is my shepherd', 'I shall not want'] }],
+      [{ id: 'V', lines: ['He is my shepherd', 'I lack nothing'] }],
       'replace',
     )
-    expect(replaced.blocks[0]!.english).toBe('He is my shepherd\nI shall not want')
+    expect(replaced.blocks[0]!.english).toBe('He is my shepherd\nI lack nothing')
     const kept = applyGlosses(
       [block()],
       [{ id: 'V', lines: ['', ''] }],
       'replace',
     )
-    expect(kept.blocks[0]!.english).toBe('The LORD is my shepherd')
+    expect(kept.blocks[0]!.english).toBe('The Lord is my shepherd')
   })
 
   it('pairs a returned section by id, then by position', () => {
     const requested = [{ id: 'V', lines: ['耶和华是我的牧者'] }, { id: 'C', lines: ['他使我的灵魂苏醒'] }]
     const paired = pairSectionGlosses(requested, [
-      { id: 'C', lines: ['He restoreth my soul'] },
-      { id: 'other', lines: ['The LORD is my shepherd'] },
+      { id: 'C', lines: ['He refreshes my soul'] },
+      { id: 'other', lines: ['The Lord is my shepherd'] },
     ])
-    expect(paired[0]!.lines).toEqual(['The LORD is my shepherd'])
-    expect(paired[1]!.lines).toEqual(['He restoreth my soul'])
+    expect(paired[0]!.lines).toEqual(['The Lord is my shepherd'])
+    expect(paired[1]!.lines).toEqual(['He refreshes my soul'])
   })
 })

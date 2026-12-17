@@ -26,12 +26,14 @@ const resultSchema = z.object({
 
 const PROMPT = `Translate these Chinese Christian worship lyrics into English for a church projection slide.
 
-The English is a small line under the Chinese, so each gloss must be short enough to read at a glance: one breath, not a paragraph.
+The English is a small subtitle at the bottom of the slide, so each gloss must be short enough to read at a glance: one breath, not a paragraph.
 
 Voice:
-- Natural, concise, reverent worship English, the kind a congregation would sing.
-- When the line is scripture, prefer familiar biblical wording.
-- 耶和华 is LORD, 主 is Lord, 耶稣 is Jesus. 祢 or 你 addressed to God is "you".
+- Plain, modern, natural contemporary English. A child or an international visitor should understand it immediately.
+- Use today's words. Do not use archaic King James English.
+- Forbidden words and verb forms, even for scripture: thou, thee, thy, thine, ye, yea, hath, doth, maketh, leadeth, restoreth, walketh, and any -eth or -est ending. Write "you", "your", "makes", "leads", "refreshes", "walk".
+- 耶和华 is "the Lord". 主 is Lord. 耶稣 is Jesus. 祢 or 你 addressed to God is "you" or "your".
+- When the line is scripture, follow a modern translation's wording (NIV is the right register), not the KJV.
 - Keep the line's meaning. Do not add words the Chinese does not say, and do not explain the line.
 
 Shape:
