@@ -34,17 +34,34 @@ export const DEFAULT_ROW_GAP = 10
  */
 export const ZH_LINE = 1.2
 export const PY_LINE = 1.1
+/**
+ * English under a Chinese line: smaller than the pinyin (half the character),
+ * so it reads as a gloss and not a second lyric. 1.2 is enough for Arial's
+ * descenders. The floor is the smallest size still worth projecting.
+ */
+export const EN_RATIO = 0.42
+export const EN_LINE = 1.2
+const EN_MIN_PT = 8
+/** Kept inside the content box so a measurement that's a hair under Arial still fits. */
+const EN_WRAP_SLACK = 8
 /** Lyrics centre on the middle of the picture, not of the space under the badge. */
 const MIDDLE_PT = SLIDE_H_PT / 2
 
 /** `at` is the index in `[...line.zh]` of the cell's first character. */
 export interface Cell { zh: string; py: string; widthPt: number; gapAfter?: boolean; at?: number }
 /**
+ * English gloss under one Chinese lyric line. `heightPt` includes the gap that
+ * separates it from the characters above. `lines` are already wrapped.
+ */
+export interface EnglishLayout { text: string; lines: string[]; pt: number; gapPt: number; heightPt: number }
+/**
  * `line` is the index into the slide's lines that the row came from. A laid-out
  * row also carries its own box: a row with no Chinese (an English lyric) has no
  * pinyin to make room for, so it is only as tall as its words.
+ * `en` sits under the last wrapped row of a Chinese line that has a translation.
+ * `zhHeightPt` is the character box above it; without `en` the whole `heightPt` is that box.
  */
-export interface Row { cells: Cell[]; widthPt: number; line?: number; topPt?: number; heightPt?: number }
+export interface Row { cells: Cell[]; widthPt: number; line?: number; topPt?: number; heightPt?: number; zhHeightPt?: number; en?: EnglishLayout }
 export interface SlideLayout { scale: number; zhPt: number; pyPt: number; rowHeightPt: number; rowGapPt: number; rows: Row[]; blockHeightPt: number; topPt: number }
 
 const ARIAL_EM: Record<string, number> = {
@@ -178,27 +195,109 @@ export function bareRowHeightPt(zhPt: number): number {
   return zhPt * ZH_LINE
 }
 
+/** Word-wrap English to the content width. A single over-long word stays whole; the caller shrinks the size. */
+export function wrapEnglish(text: string, pt: number, maxWidthPt = CONTENT_W_PT - EN_WRAP_SLACK): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return []
+  const lines: string[] = []
+  let cur = ''
+  for (const word of words) {
+    const next = cur ? `${cur} ${word}` : word
+    if (!cur || measureLatinPt(next, pt) <= maxWidthPt) cur = next
+    else { lines.push(cur); cur = word }
+  }
+  if (cur) lines.push(cur)
+  return lines
+}
+
+/**
+ * The gloss under one Chinese line, at `EN_RATIO` of the character size,
+ * shrunk only until each wrapped line fits the content width. Empty text
+ * returns null so a line without English adds nothing.
+ */
+export function layoutEnglish(raw: string | undefined, zhPt: number): EnglishLayout | null {
+  const text = raw?.replace(/\s+/g, ' ').trim()
+  if (!text) return null
+  let pt = Math.max(EN_MIN_PT, Math.round(zhPt * EN_RATIO * 2) / 2)
+  let lines = wrapEnglish(text, pt)
+  while (pt > EN_MIN_PT && lines.some((line) => measureLatinPt(line, pt) > CONTENT_W_PT)) {
+    pt = Math.round((pt - 0.5) * 2) / 2
+    lines = wrapEnglish(text, pt)
+  }
+  const gapPt = Math.round(Math.max(2, zhPt * 0.08) * 2) / 2
+  return { text, lines, pt, gapPt, heightPt: gapPt + lines.length * pt * EN_LINE }
+}
+
 const hasChinese = (row: Row) => row.cells.some((cell) => [...cell.zh].some(isChinese))
 
 function pyFor(zhPt: number): number { return Math.round(zhPt * PINYIN_RATIO * 2) / 2 }
+
+function stackRows(rows: Row[], rowGapPt: number, topPt: number): { rows: Row[]; blockHeightPt: number } {
+  const blockHeightPt = rows.reduce((h, row) => h + (row.heightPt ?? 0), 0) + Math.max(0, rows.length - 1) * rowGapPt
+  let y = topPt
+  const placed = rows.map((row) => {
+    const next = { ...row, topPt: y }
+    y += (row.heightPt ?? 0) + rowGapPt
+    return next
+  })
+  return { rows: placed, blockHeightPt }
+}
 
 function attempt(lines: LyricLine[], scale: number, gap: number, fixedTop?: number): SlideLayout {
   const zhPt = BASE_ZH_PT * scale
   const pyPt = pyFor(zhPt)
   const rh = rowHeightPt(zhPt, pyPt)
   const rowGapPt = gap * scale
-  const wrapped = lines.flatMap((l, line) => wrapLine(l, zhPt, pyPt).map((row) => ({ ...row, line, heightPt: hasChinese(row) ? rh : bareRowHeightPt(zhPt) })))
-  const blockHeightPt = wrapped.reduce((h, row) => h + row.heightPt, 0) + Math.max(0, wrapped.length - 1) * rowGapPt
+  const wrapped = lines.flatMap((l, line) => {
+    const pieces = wrapLine(l, zhPt, pyPt)
+    return pieces.map((row, i) => {
+      const zhH = hasChinese(row) ? rh : bareRowHeightPt(zhPt)
+      // The gloss belongs to the whole lyric line, so it hangs under the last wrapped row only.
+      const en = i === pieces.length - 1 ? layoutEnglish(l.en, zhPt) : null
+      return {
+        ...row, line,
+        heightPt: zhH + (en?.heightPt ?? 0),
+        ...(en ? { zhHeightPt: zhH, en } : {}),
+      }
+    })
+  })
+  const blockHeightPt = wrapped.reduce((h, row) => h + (row.heightPt ?? 0), 0) + Math.max(0, wrapped.length - 1) * rowGapPt
   // A pinned top is the song's usual page's; a page too tall to hang from it
   // (the odd three-row page in a two-line song) centres itself instead.
   const topPt = fixedTop !== undefined && fixedTop + blockHeightPt <= CONTENT_BOTTOM_PT ? fixedTop : centredTop(blockHeightPt)
-  let y = topPt
-  const rows = wrapped.map((row) => {
-    const placed = { ...row, topPt: y }
-    y += row.heightPt + rowGapPt
-    return placed
-  })
-  return { scale, zhPt, pyPt, rowHeightPt: rh, rowGapPt, rows, blockHeightPt, topPt }
+  const stacked = stackRows(wrapped, rowGapPt, topPt)
+  return { scale, zhPt, pyPt, rowHeightPt: rh, rowGapPt, rows: stacked.rows, blockHeightPt: stacked.blockHeightPt, topPt }
+}
+
+const CONTENT_H = CONTENT_BOTTOM_PT - CONTENT_TOP_PT
+
+/**
+ * A slide that still overflows at the smallest character size gives the
+ * English back some of its size until the block fits. Lines without English
+ * are returned untouched, same object.
+ */
+function compressEnglish(lay: SlideLayout): SlideLayout {
+  if (!lay.rows.some((row) => row.en) || lay.blockHeightPt <= CONTENT_H + 0.01) return lay
+  const source = lay.rows.map((row) => row.en ?? null)
+  const apply = (pt: number): SlideLayout => {
+    const rows = lay.rows.map((row, i) => {
+      const src = source[i]
+      if (!src) return row
+      const lines = wrapEnglish(src.text, pt)
+      const en = { ...src, pt, lines, heightPt: src.gapPt + lines.length * pt * EN_LINE }
+      const zhH = row.zhHeightPt ?? 0
+      return { ...row, en, heightPt: zhH + en.heightPt }
+    })
+    const stacked = stackRows(rows, lay.rowGapPt, lay.topPt)
+    return { ...lay, ...stacked }
+  }
+  const start = Math.max(...source.map((en) => en?.pt ?? 0))
+  let best = lay
+  for (let pt = Math.round((start - 0.5) * 2) / 2; pt >= EN_MIN_PT; pt = Math.round((pt - 0.5) * 2) / 2) {
+    best = apply(pt)
+    if (best.blockHeightPt <= CONTENT_H + 0.01) return best
+  }
+  return best
 }
 
 /** Centred on the picture, but never above the content top or off the bottom. */
@@ -213,8 +312,8 @@ function centredTop(blockHeightPt: number): number {
  * its own largest size, as decks saved before it did.
  */
 export function layoutSlide(lines: LyricLine[], theme: Theme, fit?: SlideFit): SlideLayout {
-  if (fit) return attempt(lines, fit.scale, fit.rowGap, fit.topPt)
-  return freeLayout(lines, theme)
+  const lay = fit ? attempt(lines, fit.scale, fit.rowGap, fit.topPt) : freeLayout(lines, theme)
+  return compressEnglish(lay)
 }
 
 function freeLayout(lines: LyricLine[], theme: Theme): SlideLayout {

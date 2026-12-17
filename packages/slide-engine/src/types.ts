@@ -1,6 +1,10 @@
 export type SectionType = 'verse' | 'chorus' | 'bridge' | 'prechorus' | 'intro' | 'ending' | 'tag'
 
-/** One lyric line. `pinyin[i]` corresponds to `[...zh][i]`; non-Chinese chars map to ''. */
+/**
+ * One lyric line. `pinyin[i]` corresponds to `[...zh][i]`; non-Chinese chars map to ''.
+ * `en`, when set, is the English sung under that Chinese line. Blank or absent
+ * leaves the line laid out exactly as Chinese only.
+ */
 export interface LyricLine {
   zh: string
   pinyin: string[]

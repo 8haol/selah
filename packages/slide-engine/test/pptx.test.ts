@@ -50,6 +50,39 @@ describe('renderPptx', () => {
     const rels2 = await zip.file('ppt/slides/_rels/slide2.xml.rels')!.async('string')
     expect(rels2).toMatch(/relationships\/image/)
   })
+  it('places the English gloss under the Chinese line, in its own box', async () => {
+    const bilingual: Song = {
+      ...song,
+      sections: [{
+        id: 'V1', type: 'verse',
+        lines: [
+          { zh: '耶和华是我的牧者', pinyin: [], en: 'The LORD is my shepherd' },
+          { zh: '我必不至缺乏', pinyin: [], en: 'I shall not want' },
+        ],
+      }],
+    }
+    const deck = buildDeck({ songs: [bilingual], flows: { s1: 'V1' }, themeId: 'night' })
+    const pptx = await renderPptx(deck, { backgroundDataUrl: `data:image/jpeg;base64,${JPEG_B64}` })
+    const buf = (await pptx.write({ outputType: 'nodebuffer' })) as Buffer
+    const zip = await JSZip.loadAsync(buf)
+    const xml = await zip.file('ppt/slides/slide2.xml')!.async('string')
+    expect(xml).toContain('>The LORD is my shepherd<')
+    expect(xml).toContain('>I shall not want<')
+    const shapes = xml.split('<p:sp>').slice(1).map((chunk) => ({
+      text: [...chunk.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join(''),
+      y: Number(/<a:off [^>]*y="(\d+)"/.exec(chunk)?.[1] ?? NaN),
+    }))
+    // the corner title also contains 耶; the lyric cell is the one with its pinyin
+    const ye = shapes.find((s) => s.text.includes('yē') && s.text.includes('耶'))
+    const gloss = shapes.find((s) => s.text.includes('shepherd'))
+    expect(ye).toBeDefined()
+    expect(gloss).toBeDefined()
+    expect(gloss!.y).toBeGreaterThan(ye!.y)
+    // pinyin still shares the character's box: the syllable is above 耶, not in the gloss
+    const yeBox = xml.split('<p:sp>').find((chunk) => chunk.includes('>耶<'))!
+    expect(yeBox.indexOf('>yē<')).toBeLessThan(yeBox.indexOf('>耶<'))
+    expect(yeBox).not.toContain('shepherd')
+  })
   it('puts the title slide pinyin above the title, like every lyric line', async () => {
     const deck = buildDeck({ songs: [song], flows: { s1: 'V1' }, themeId: 'night' })
     const pptx = await renderPptx(deck, { backgroundDataUrl: `data:image/jpeg;base64,${JPEG_B64}` })

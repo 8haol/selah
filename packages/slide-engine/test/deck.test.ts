@@ -52,3 +52,42 @@ describe('buildDeck', () => {
     expect(deck.meta.flows.s1).toBe('V1 C')
   })
 })
+
+describe('English on a deck', () => {
+  const shape = (deck: ReturnType<typeof buildDeck>) => deck.slides.map((s) => ({
+    kind: s.kind, lines: s.lines, fit: s.fit, title: s.title, titlePinyin: s.titlePinyin,
+  }))
+  const psalm: Song = {
+    id: 'ps23', title: '诗篇二十三', pinyinOverrides: {}, defaultFlow: 'V',
+    sections: [{
+      id: 'V', type: 'verse',
+      lines: [
+        { zh: '耶和华是我的牧者', pinyin: [], en: 'The LORD is my shepherd' },
+        { zh: '我必不至缺乏', pinyin: [], en: 'I shall not want' },
+      ],
+    }],
+  }
+
+  it('keeps a translation under its line, and drops it when the setlist hides English', () => {
+    const shown = buildDeck({ songs: [psalm], flows: {}, themeId: 'night' })
+    const lyrics = shown.slides.find((s) => s.kind === 'lyrics')!
+    expect(lyrics.lines.map((l) => l.en)).toEqual(['The LORD is my shepherd', 'I shall not want'])
+    expect(lyrics.lines[0]!.pinyin[0]).toBe('yē')
+
+    const hidden = buildDeck({ songs: [psalm], flows: {}, themeId: 'night', english: false })
+    expect(hidden.slides.find((s) => s.kind === 'lyrics')!.lines.every((l) => l.en === undefined)).toBe(true)
+
+    const noPinyin = buildDeck({ songs: [psalm], flows: {}, themeId: 'night', pinyin: false })
+    const line = noPinyin.slides.find((s) => s.kind === 'lyrics')!.lines[0]!
+    expect(line.en).toBe('The LORD is my shepherd')
+    expect(line.pinyin.every((p) => p === '')).toBe(true)
+  })
+
+  it('a song without English builds the same slides whether or not the switch is on', () => {
+    const base = buildDeck({ songs: [song], flows: { s1: 'C' }, themeId: 'night' })
+    const on = buildDeck({ songs: [song], flows: { s1: 'C' }, themeId: 'night', english: true })
+    const off = buildDeck({ songs: [song], flows: { s1: 'C' }, themeId: 'night', english: false })
+    expect(shape(on)).toEqual(shape(base))
+    expect(shape(off)).toEqual(shape(base))
+  })
+})
