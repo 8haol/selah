@@ -1,8 +1,11 @@
 'use client'
+import { useState } from 'react'
 import { annotateLine, getTheme, lineNeedsBreak, type SectionType } from '@selah/slide-engine'
 import { GhostChip, cx } from '@/core/ui'
 import { BLOCK_TYPES, bilingualPaste, blockIds, blockLines, fillEnglish, newBlock, type LyricBlock } from '../blocks'
+import { applyGlosses, lineNeedsGloss, pairSectionGlosses, type GlossMode } from '../translate'
 import { typeName } from '../section-name'
+import { Button } from './ui'
 
 const THEME = getTheme('night')
 
@@ -13,15 +16,50 @@ const THEME = getTheme('night')
  * can keep its singing order in step.
  */
 export function LyricBlocksEditor({
-  blocks, onChange, onAdd, onRemove,
+  blocks, onChange, onAdd, onRemove, title,
 }: {
   blocks: LyricBlock[]
   onChange: (blocks: LyricBlock[]) => void
   onAdd: (block: LyricBlock) => void
   onRemove: (key: string) => void
+  /** Song name, sent with the translation so scripture and titles read naturally. */
+  title?: string
 }) {
   const ids = blockIds(blocks)
+  const [translating, setTranslating] = useState(false)
+  const [translateError, setTranslateError] = useState<string | null>(null)
+  const [translateNote, setTranslateNote] = useState<string | null>(null)
+  const hasLyrics = blocks.some((b) => blockLines(b).some(lineNeedsGloss))
+  const hasEnglish = blocks.some((b) => (b.english ?? '').trim())
   const patch = (key: string, p: Partial<LyricBlock>) => onChange(blocks.map((b) => (b.key === key ? { ...b, ...p } : b)))
+
+  const translate = async (mode: GlossMode) => {
+    const sections = blocks
+      .map((b, i) => ({ id: ids[i]!, lines: blockLines(b) }))
+      .filter((s) => s.lines.some(lineNeedsGloss))
+    if (sections.length === 0) return
+    setTranslating(true)
+    setTranslateError(null)
+    setTranslateNote(null)
+    try {
+      const res = await fetch('/api/worship/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: title?.trim() || undefined, sections }),
+      })
+      const body = (await res.json().catch(() => null)) as { ok: true; result: { sections: Array<{ id: string; lines: string[] }> } } | { ok: false; message: string } | null
+      if (!body || !body.ok) { setTranslateError(body?.message ?? '翻译失败，请稍后再试'); return }
+      const applied = applyGlosses(blocks, pairSectionGlosses(sections, body.result.sections), mode)
+      onChange(applied.blocks)
+      if (applied.filled === 0 && applied.kept > 0) setTranslateNote('英文都在了。要覆盖的话用「重新翻译」，保存前仍可改。')
+      else if (mode === 'fill' && applied.kept > 0) setTranslateNote('已补上还没有英文的句子，原来写好的没动。')
+      else setTranslateNote('翻译好了，保存前可以再改。')
+    } catch {
+      setTranslateError('网络暂时不可用，请稍后再试')
+    } finally {
+      setTranslating(false)
+    }
+  }
   const move = (i: number, d: -1 | 1) => {
     const next = [...blocks]
     const [b] = next.splice(i, 1)
@@ -31,6 +69,23 @@ export function LyricBlocksEditor({
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button size="sm" loading={translating} disabled={!hasLyrics} onClick={() => void translate('fill')}>
+          {translating ? '翻译中…' : 'AI 翻译'}
+        </Button>
+        {hasEnglish && (
+          <button
+            type="button"
+            disabled={translating}
+            onClick={() => { if (window.confirm('重新翻译会覆盖已有的英文，保存前仍可修改。继续？')) void translate('replace') }}
+            className="text-[13px] text-ink-4 hover:text-ink disabled:opacity-40"
+          >
+            重新翻译
+          </button>
+        )}
+        {translateNote && <span className="text-[12.5px] text-ink-5">{translateNote}</span>}
+        {translateError && <span className="text-[12.5px] text-accent-deep">{translateError}</span>}
+      </div>
       {blocks.map((b, i) => {
         const lines = blockLines(b)
         const long = lines.filter((zh) => lineNeedsBreak({ zh, pinyin: annotateLine(zh) }, THEME))

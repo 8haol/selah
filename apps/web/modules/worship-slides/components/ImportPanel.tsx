@@ -173,7 +173,7 @@ export function ImportPanel({ from, setlistId }: { from: 'dash' | 'svc'; setlist
                   清空，重新导入
                 </button>
               </div>
-              <LyricBlocksEditor blocks={blocks} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} />
+              <LyricBlocksEditor blocks={blocks} title={name} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} />
             </>
           ) : tab === 'paste' ? (
             <div className="flex flex-col gap-2.5">
