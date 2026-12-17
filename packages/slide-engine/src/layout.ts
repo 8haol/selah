@@ -35,13 +35,19 @@ export const DEFAULT_ROW_GAP = 10
 export const ZH_LINE = 1.2
 export const PY_LINE = 1.1
 /**
- * English under a Chinese line: smaller than the pinyin (half the character),
- * so it reads as a gloss and not a second lyric. 1.2 is enough for Arial's
- * descenders. The floor is the smallest size still worth projecting.
+ * The English for a slide is one subtitle block at the bottom, not a line under
+ * each character row. The size does not follow the Chinese, so the pinyin stays
+ * as it was. 1.2 covers Arial's descenders.
  */
-export const EN_RATIO = 0.42
+export const SUBTITLE_PT = 15
+const SUBTITLE_MIN_PT = 11
+/** Tallest the band may grow before the type shrinks, so four lines still leave the Chinese a stage. */
+const SUBTITLE_MAX_BAND = 80
+/** Air between the Chinese and the subtitle. */
+const SUBTITLE_GAP = 10
+/** Air between the subtitle and the song-title corner. */
+const SUBTITLE_FOOTER_GAP = 8
 export const EN_LINE = 1.2
-const EN_MIN_PT = 8
 /** Kept inside the content box so a measurement that's a hair under Arial still fits. */
 const EN_WRAP_SLACK = 8
 /** Lyrics centre on the middle of the picture, not of the space under the badge. */
@@ -50,19 +56,17 @@ const MIDDLE_PT = SLIDE_H_PT / 2
 /** `at` is the index in `[...line.zh]` of the cell's first character. */
 export interface Cell { zh: string; py: string; widthPt: number; gapAfter?: boolean; at?: number }
 /**
- * English gloss under one Chinese lyric line. `heightPt` includes the gap that
- * separates it from the characters above. `lines` are already wrapped.
- */
-export interface EnglishLayout { text: string; lines: string[]; pt: number; gapPt: number; heightPt: number }
-/**
  * `line` is the index into the slide's lines that the row came from. A laid-out
  * row also carries its own box: a row with no Chinese (an English lyric) has no
  * pinyin to make room for, so it is only as tall as its words.
- * `en` sits under the last wrapped row of a Chinese line that has a translation.
- * `zhHeightPt` is the character box above it; without `en` the whole `heightPt` is that box.
  */
-export interface Row { cells: Cell[]; widthPt: number; line?: number; topPt?: number; heightPt?: number; zhHeightPt?: number; en?: EnglishLayout }
-export interface SlideLayout { scale: number; zhPt: number; pyPt: number; rowHeightPt: number; rowGapPt: number; rows: Row[]; blockHeightPt: number; topPt: number }
+export interface Row { cells: Cell[]; widthPt: number; line?: number; topPt?: number; heightPt?: number }
+/**
+ * Every English gloss on the slide, wrapped, in one block above the song-title corner.
+ * Absent when the slide has no English, so the Chinese layout is the one it always was.
+ */
+export interface SubtitleLayout { lines: string[]; pt: number; topPt: number; heightPt: number }
+export interface SlideLayout { scale: number; zhPt: number; pyPt: number; rowHeightPt: number; rowGapPt: number; rows: Row[]; blockHeightPt: number; topPt: number; subtitle?: SubtitleLayout }
 
 const ARIAL_EM: Record<string, number> = {
   i: 0.222, l: 0.222, j: 0.222, t: 0.278, f: 0.278, r: 0.333, "'": 0.191, m: 0.833, w: 0.722,
@@ -210,22 +214,37 @@ export function wrapEnglish(text: string, pt: number, maxWidthPt = CONTENT_W_PT 
   return lines
 }
 
+function glossTexts(lines: LyricLine[]): string[] {
+  return lines.map((line) => line.en?.replace(/\s+/g, ' ').trim() ?? '').filter(Boolean)
+}
+
+/** Bottom edge of the subtitle, just above the song-title corner. */
+function subtitleBottomPt(): number {
+  return SLIDE_H_PT - FOOTER.bottomPt - FOOTER.heightPt - SUBTITLE_FOOTER_GAP
+}
+
 /**
- * The gloss under one Chinese line, at `EN_RATIO` of the character size,
- * shrunk only until each wrapped line fits the content width. Empty text
- * returns null so a line without English adds nothing.
+ * The slide's English as one bottom block. Each gloss stays its own line and
+ * wraps only when it is wider than the content. Empty input returns null.
  */
-export function layoutEnglish(raw: string | undefined, zhPt: number): EnglishLayout | null {
-  const text = raw?.replace(/\s+/g, ' ').trim()
-  if (!text) return null
-  let pt = Math.max(EN_MIN_PT, Math.round(zhPt * EN_RATIO * 2) / 2)
-  let lines = wrapEnglish(text, pt)
-  while (pt > EN_MIN_PT && lines.some((line) => measureLatinPt(line, pt) > CONTENT_W_PT)) {
+export function layoutSubtitle(texts: string[]): SubtitleLayout | null {
+  const items = texts.map((text) => text.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  if (items.length === 0) return null
+  let pt = SUBTITLE_PT
+  let lines = items.flatMap((text) => wrapEnglish(text, pt))
+  while (pt > SUBTITLE_MIN_PT && (lines.length * pt * EN_LINE > SUBTITLE_MAX_BAND || lines.some((line) => measureLatinPt(line, pt) > CONTENT_W_PT))) {
     pt = Math.round((pt - 0.5) * 2) / 2
-    lines = wrapEnglish(text, pt)
+    lines = items.flatMap((text) => wrapEnglish(text, pt))
   }
-  const gapPt = Math.round(Math.max(2, zhPt * 0.08) * 2) / 2
-  return { text, lines, pt, gapPt, heightPt: gapPt + lines.length * pt * EN_LINE }
+  const heightPt = lines.length * pt * EN_LINE
+  return { lines, pt, heightPt, topPt: subtitleBottomPt() - heightPt }
+}
+
+/** How far down the Chinese may reach. With a subtitle, that is above the band; otherwise the usual content bottom. */
+function lyricBottom(lines: LyricLine[]): number {
+  const sub = layoutSubtitle(glossTexts(lines))
+  if (!sub) return CONTENT_BOTTOM_PT
+  return sub.topPt - SUBTITLE_GAP
 }
 
 const hasChinese = (row: Row) => row.cells.some((cell) => [...cell.zh].some(isChinese))
@@ -248,62 +267,21 @@ function attempt(lines: LyricLine[], scale: number, gap: number, fixedTop?: numb
   const pyPt = pyFor(zhPt)
   const rh = rowHeightPt(zhPt, pyPt)
   const rowGapPt = gap * scale
-  const wrapped = lines.flatMap((l, line) => {
-    const pieces = wrapLine(l, zhPt, pyPt)
-    return pieces.map((row, i) => {
-      const zhH = hasChinese(row) ? rh : bareRowHeightPt(zhPt)
-      // The gloss belongs to the whole lyric line, so it hangs under the last wrapped row only.
-      const en = i === pieces.length - 1 ? layoutEnglish(l.en, zhPt) : null
-      return {
-        ...row, line,
-        heightPt: zhH + (en?.heightPt ?? 0),
-        ...(en ? { zhHeightPt: zhH, en } : {}),
-      }
-    })
-  })
+  const bottom = lyricBottom(lines)
+  const wrapped = lines.flatMap((l, line) => wrapLine(l, zhPt, pyPt).map((row) => ({ ...row, line, heightPt: hasChinese(row) ? rh : bareRowHeightPt(zhPt) })))
   const blockHeightPt = wrapped.reduce((h, row) => h + (row.heightPt ?? 0), 0) + Math.max(0, wrapped.length - 1) * rowGapPt
   // A pinned top is the song's usual page's; a page too tall to hang from it
-  // (the odd three-row page in a two-line song) centres itself instead.
-  const topPt = fixedTop !== undefined && fixedTop + blockHeightPt <= CONTENT_BOTTOM_PT ? fixedTop : centredTop(blockHeightPt)
+  // (the odd three-row page in a two-line song, or a page that would run into
+  // its subtitle) centres itself instead.
+  const topPt = fixedTop !== undefined && fixedTop + blockHeightPt <= bottom ? fixedTop : centredTop(blockHeightPt, bottom)
   const stacked = stackRows(wrapped, rowGapPt, topPt)
   return { scale, zhPt, pyPt, rowHeightPt: rh, rowGapPt, rows: stacked.rows, blockHeightPt: stacked.blockHeightPt, topPt }
 }
 
-const CONTENT_H = CONTENT_BOTTOM_PT - CONTENT_TOP_PT
-
-/**
- * A slide that still overflows at the smallest character size gives the
- * English back some of its size until the block fits. Lines without English
- * are returned untouched, same object.
- */
-function compressEnglish(lay: SlideLayout): SlideLayout {
-  if (!lay.rows.some((row) => row.en) || lay.blockHeightPt <= CONTENT_H + 0.01) return lay
-  const source = lay.rows.map((row) => row.en ?? null)
-  const apply = (pt: number): SlideLayout => {
-    const rows = lay.rows.map((row, i) => {
-      const src = source[i]
-      if (!src) return row
-      const lines = wrapEnglish(src.text, pt)
-      const en = { ...src, pt, lines, heightPt: src.gapPt + lines.length * pt * EN_LINE }
-      const zhH = row.zhHeightPt ?? 0
-      return { ...row, en, heightPt: zhH + en.heightPt }
-    })
-    const stacked = stackRows(rows, lay.rowGapPt, lay.topPt)
-    return { ...lay, ...stacked }
-  }
-  const start = Math.max(...source.map((en) => en?.pt ?? 0))
-  let best = lay
-  for (let pt = Math.round((start - 0.5) * 2) / 2; pt >= EN_MIN_PT; pt = Math.round((pt - 0.5) * 2) / 2) {
-    best = apply(pt)
-    if (best.blockHeightPt <= CONTENT_H + 0.01) return best
-  }
-  return best
-}
-
-/** Centred on the picture, but never above the content top or off the bottom. */
-function centredTop(blockHeightPt: number): number {
+/** Centred on the picture, but never above the content top or past `bottom`. */
+function centredTop(blockHeightPt: number, bottom = CONTENT_BOTTOM_PT): number {
   const top = MIDDLE_PT - blockHeightPt / 2
-  return Math.max(CONTENT_TOP_PT, Math.min(top, CONTENT_BOTTOM_PT - blockHeightPt))
+  return Math.max(CONTENT_TOP_PT, Math.min(top, bottom - blockHeightPt))
 }
 
 /**
@@ -313,11 +291,12 @@ function centredTop(blockHeightPt: number): number {
  */
 export function layoutSlide(lines: LyricLine[], theme: Theme, fit?: SlideFit): SlideLayout {
   const lay = fit ? attempt(lines, fit.scale, fit.rowGap, fit.topPt) : freeLayout(lines, theme)
-  return compressEnglish(lay)
+  const subtitle = layoutSubtitle(glossTexts(lines))
+  return subtitle ? { ...lay, subtitle } : lay
 }
 
 function freeLayout(lines: LyricLine[], theme: Theme): SlideLayout {
-  const contentH = CONTENT_BOTTOM_PT - CONTENT_TOP_PT
+  const contentH = lyricBottom(lines) - CONTENT_TOP_PT
   const gap = theme.rowGap ?? DEFAULT_ROW_GAP
   // 大字 lifts both the ceiling and the comfortable floor, so a slide that
   // already fit at scale 1 comes back larger instead of unchanged.
@@ -380,7 +359,8 @@ export function songFit(pages: LyricLine[][], theme: Theme, anchor: TextAnchor =
   const count = new Map<number, number>()
   for (const h of heights) count.set(h, (count.get(h) ?? 0) + 1)
   const usual = [...count.entries()].reduce((best, next) => (next[1] > best[1] || (next[1] === best[1] && next[0] > best[0]) ? next : best))[0]
-  return { scale, rowGap, topPt: centredTop(usual) }
+  const bottom = Math.min(...pages.map(lyricBottom))
+  return { scale, rowGap, topPt: centredTop(usual, bottom) }
 }
 
 /** The section badge: a small pill tucked into the top-left corner. */

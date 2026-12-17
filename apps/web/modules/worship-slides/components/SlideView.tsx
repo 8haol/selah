@@ -107,27 +107,21 @@ export function SlideView({ slide, theme, static: isStatic = false, frameClassNa
             {slide.songTitle && (
               <div style={{ position: 'absolute', right: px(FOOTER.rightPt), bottom: px(FOOTER.bottomPt), height: px(FOOTER.heightPt), maxWidth: px(FOOTER.widthPt), display: 'flex', alignItems: 'center', fontSize: px(theme.sizes.badge), whiteSpace: 'nowrap', overflow: 'hidden', opacity: FOOTER.opacity, color: theme.colors.badge }}>{slide.songTitle}</div>
             )}
-            {lay.rows.map((row, ri) => {
-              const top = row.topPt ?? lay.topPt + ri * (lay.rowHeightPt + lay.rowGapPt)
-              const zhH = row.zhHeightPt ?? row.heightPt ?? lay.rowHeightPt
-              return (
-                <div key={ri}>
-                  <div style={{ position: 'absolute', display: 'flex', left: px(CONTENT_X_PT + (CONTENT_W_PT - row.widthPt) / 2), top: px(top), height: px(zhH) }}>
-                    {row.cells.map((cell, ci) => (
-                      <div key={ci} {...pickable(row.line ?? 0, cell.at, cell.zh)} style={{ width: px(cell.widthPt), marginRight: cell.gapAfter && ci < row.cells.length - 1 ? px(0.5 * lay.zhPt) : 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', textAlign: 'center' }}>
-                        {cell.py && <span style={{ fontFamily: FONT_PY, fontSize: px(lay.pyPt), lineHeight: `${px(lay.pyPt * PY_LINE)}px`, color: theme.colors.pinyin, textShadow: sh, whiteSpace: 'nowrap', ...stroke(theme, lay.pyPt) }}>{cell.py}</span>}
-                        <span style={{ fontFamily: FONT_ZH, fontSize: px(lay.zhPt), lineHeight: `${px(lay.zhPt * ZH_LINE)}px`, fontWeight: 700, color: theme.colors.zh, textShadow: sh, whiteSpace: 'nowrap', ...stroke(theme, lay.zhPt) }}>{cell.zh}</span>
-                      </div>
-                    ))}
+            {lay.rows.map((row, ri) => (
+              <div key={ri} style={{ position: 'absolute', display: 'flex', left: px(CONTENT_X_PT + (CONTENT_W_PT - row.widthPt) / 2), top: px(row.topPt ?? lay.topPt + ri * (lay.rowHeightPt + lay.rowGapPt)), height: px(row.heightPt ?? lay.rowHeightPt) }}>
+                {row.cells.map((cell, ci) => (
+                  <div key={ci} {...pickable(row.line ?? 0, cell.at, cell.zh)} style={{ width: px(cell.widthPt), marginRight: cell.gapAfter && ci < row.cells.length - 1 ? px(0.5 * lay.zhPt) : 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', textAlign: 'center' }}>
+                    {cell.py && <span style={{ fontFamily: FONT_PY, fontSize: px(lay.pyPt), lineHeight: `${px(lay.pyPt * PY_LINE)}px`, color: theme.colors.pinyin, textShadow: sh, whiteSpace: 'nowrap', ...stroke(theme, lay.pyPt) }}>{cell.py}</span>}
+                    <span style={{ fontFamily: FONT_ZH, fontSize: px(lay.zhPt), lineHeight: `${px(lay.zhPt * ZH_LINE)}px`, fontWeight: 700, color: theme.colors.zh, textShadow: sh, whiteSpace: 'nowrap', ...stroke(theme, lay.zhPt) }}>{cell.zh}</span>
                   </div>
-                  {row.en && (
-                    <div style={{ position: 'absolute', left: px(CONTENT_X_PT), width: px(CONTENT_W_PT), top: px(top + zhH + row.en.gapPt), textAlign: 'center', fontFamily: FONT_PY, fontSize: px(row.en.pt), lineHeight: `${px(row.en.pt * EN_LINE)}px`, fontWeight: 400, color: theme.colors.zh, textShadow: sh, ...stroke(theme, row.en.pt) }}>
-                      {row.en.lines.map((ln, i) => <div key={i}>{ln}</div>)}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                ))}
+              </div>
+            ))}
+            {lay.subtitle && (
+              <div style={{ position: 'absolute', left: px(CONTENT_X_PT), width: px(CONTENT_W_PT), top: px(lay.subtitle.topPt), textAlign: 'center', fontFamily: FONT_PY, fontSize: px(lay.subtitle.pt), lineHeight: `${px(lay.subtitle.pt * EN_LINE)}px`, fontWeight: 400, color: theme.colors.zh, textShadow: sh, ...stroke(theme, lay.subtitle.pt) }}>
+                {lay.subtitle.lines.map((ln, i) => <div key={i}>{ln}</div>)}
+              </div>
+            )}
           </>
         )}
       </div>

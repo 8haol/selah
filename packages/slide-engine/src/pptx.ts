@@ -2,7 +2,7 @@ import PptxGenJS from 'pptxgenjs'
 import JSZip from 'jszip'
 import type { SlideDeck, Theme } from './types'
 import { getTheme, slideTheme } from './themes'
-import { layoutMeta, layoutSlide, layoutTitle, outlinePt, badgeWidthPt, rowHeightPt, BADGE, EN_LINE, PY_LINE, ZH_LINE, CONTENT_X_PT, CONTENT_W_PT, FOOTER, META_LINE, META_TOP_PT, SLIDE_H_PT, SLIDE_W_PT, type EnglishLayout } from './layout'
+import { layoutMeta, layoutSlide, layoutTitle, outlinePt, badgeWidthPt, rowHeightPt, BADGE, EN_LINE, PY_LINE, ZH_LINE, CONTENT_X_PT, CONTENT_W_PT, FOOTER, META_LINE, META_TOP_PT, SLIDE_H_PT, SLIDE_W_PT, type SubtitleLayout } from './layout'
 import { dedupeMedia, injectVideoTiming } from './pptx-post'
 
 export interface ThemeAssets {
@@ -183,20 +183,20 @@ export async function renderPptx(deck: SlideDeck, assets: RenderAssets): Promise
       })
     }
 
-    const addEnglish = (en: EnglishLayout, yTop: number) => {
-      const runs = (color: string, outline?: { color: string; size: number }) => en.lines.map((text, i) => ({
+    const addSubtitle = (sub: SubtitleLayout) => {
+      const runs = (color: string, outline?: { color: string; size: number }) => sub.lines.map((text, i) => ({
         text,
         options: {
-          fontFace: theme.fonts.pinyin, fontSize: en.pt, color, lineSpacing: en.pt * EN_LINE,
-          breakLine: i < en.lines.length - 1,
+          fontFace: theme.fonts.pinyin, fontSize: sub.pt, color, lineSpacing: sub.pt * EN_LINE,
+          breakLine: i < sub.lines.length - 1,
           ...(outline ? { outline } : {}),
         },
       }))
       const place = {
-        x: inch(CONTENT_X_PT), y: inch(yTop), w: inch(CONTENT_W_PT), h: inch(en.lines.length * en.pt * EN_LINE),
+        x: inch(CONTENT_X_PT), y: inch(sub.topPt), w: inch(CONTENT_W_PT), h: inch(sub.heightPt),
         margin: 0, align: 'center' as const, valign: 'top' as const, fit: 'none' as const, wrap: false,
       }
-      const o = outlinePt(theme, en.pt)
+      const o = outlinePt(theme, sub.pt)
       if (o) {
         const edge = hex(o.color)
         s.addText(runs(edge, { color: edge, size: o.widthPt }), { ...place, shadow: newShadow() })
@@ -209,7 +209,7 @@ export async function renderPptx(deck: SlideDeck, assets: RenderAssets): Promise
     const lay = layoutSlide(slide.lines, theme, slide.fit)
     lay.rows.forEach((row, ri) => {
       const y = row.topPt ?? lay.topPt + ri * (lay.rowHeightPt + lay.rowGapPt)
-      const h = row.zhHeightPt ?? row.heightPt ?? lay.rowHeightPt
+      const h = row.heightPt ?? lay.rowHeightPt
       // a single cell can be wider than the content box; never start off the left edge
       let x = Math.max(CONTENT_X_PT, CONTENT_X_PT + (CONTENT_W_PT - row.widthPt) / 2)
       for (const [cellIndex, cell] of row.cells.entries()) {
@@ -219,8 +219,8 @@ export async function renderPptx(deck: SlideDeck, assets: RenderAssets): Promise
         )
         x += cell.widthPt + (cell.gapAfter && cellIndex < row.cells.length - 1 ? 0.5 * lay.zhPt : 0)
       }
-      if (row.en) addEnglish(row.en, y + h + row.en.gapPt)
     })
+    if (lay.subtitle) addSubtitle(lay.subtitle)
   }
   return pptx
 }

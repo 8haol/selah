@@ -62,8 +62,8 @@ describe('English on a deck', () => {
     sections: [{
       id: 'V', type: 'verse',
       lines: [
-        { zh: '耶和华是我的牧者', pinyin: [], en: 'The LORD is my shepherd' },
-        { zh: '我必不至缺乏', pinyin: [], en: 'I shall not want' },
+        { zh: '耶和华是我的牧者', pinyin: [], en: 'The Lord is my shepherd' },
+        { zh: '我必不致缺乏', pinyin: [], en: 'I lack nothing' },
       ],
     }],
   }
@@ -71,7 +71,7 @@ describe('English on a deck', () => {
   it('keeps a translation under its line, and drops it when the setlist hides English', () => {
     const shown = buildDeck({ songs: [psalm], flows: {}, themeId: 'night' })
     const lyrics = shown.slides.find((s) => s.kind === 'lyrics')!
-    expect(lyrics.lines.map((l) => l.en)).toEqual(['The LORD is my shepherd', 'I shall not want'])
+    expect(lyrics.lines.map((l) => l.en)).toEqual(['The Lord is my shepherd', 'I lack nothing'])
     expect(lyrics.lines[0]!.pinyin[0]).toBe('yē')
 
     const hidden = buildDeck({ songs: [psalm], flows: {}, themeId: 'night', english: false })
@@ -79,7 +79,7 @@ describe('English on a deck', () => {
 
     const noPinyin = buildDeck({ songs: [psalm], flows: {}, themeId: 'night', pinyin: false })
     const line = noPinyin.slides.find((s) => s.kind === 'lyrics')!.lines[0]!
-    expect(line.en).toBe('The LORD is my shepherd')
+    expect(line.en).toBe('The Lord is my shepherd')
     expect(line.pinyin.every((p) => p === '')).toBe(true)
   })
 

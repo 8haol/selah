@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cellsFor, cellWidthPt, measureLatinPt, wrapLine, wrapEnglish, layoutEnglish, layoutSlide, countRows, lineNeedsBreak, CONTENT_W_PT, CONTENT_TOP_PT, CONTENT_BOTTOM_PT, DEFAULT_ROW_GAP, GAP_FLOOR, MAX_SCALE, MIN_SCALE, PY_LINE, ZH_LINE, rowHeightPt, bareRowHeightPt } from '../src/layout.js'
+import { cellsFor, cellWidthPt, measureLatinPt, wrapLine, wrapEnglish, layoutSubtitle, layoutSlide, countRows, lineNeedsBreak, CONTENT_W_PT, CONTENT_TOP_PT, CONTENT_BOTTOM_PT, FOOTER, SLIDE_H_PT, DEFAULT_ROW_GAP, GAP_FLOOR, MAX_SCALE, MIN_SCALE, PY_LINE, ZH_LINE, rowHeightPt, bareRowHeightPt } from '../src/layout.js'
 import { getTheme } from '../src/themes.js'
 import { annotateLine } from '../src/pinyin.js'
 import type { LyricLine } from '../src/types.js'
@@ -135,9 +135,13 @@ describe('rows with no Chinese', () => {
   })
 })
 
-describe('English under the Chinese', () => {
-  const contentH = CONTENT_BOTTOM_PT - CONTENT_TOP_PT
+describe('English subtitle at the bottom', () => {
+  const footerTop = SLIDE_H_PT - FOOTER.bottomPt - FOOTER.heightPt
   const gloss = (zh: string, en: string) => ({ ...L(zh), en })
+  const rowBottom = (lay: ReturnType<typeof layoutSlide>) => {
+    const last = lay.rows.at(-1)!
+    return last.topPt! + last.heightPt!
+  }
 
   it('a blank translation changes nothing', () => {
     const plain = layoutSlide([L('耶和华是我的牧者'), L('我必不至缺乏')], night)
@@ -146,48 +150,52 @@ describe('English under the Chinese', () => {
       { ...L('我必不至缺乏'), en: '   ' },
     ], night)
     expect(blank).toEqual(plain)
+    expect(plain.subtitle).toBeUndefined()
   })
 
-  it('draws the gloss under the characters and keeps each pinyin cell', () => {
+  it('keeps pinyin on the characters and stacks every gloss in one block above the song title', () => {
     const zh = L('耶和华是我的牧者')
     const lay = layoutSlide([
-      gloss('耶和华是我的牧者', 'The LORD is my shepherd'),
-      gloss('我必不至缺乏', 'I shall not want'),
+      gloss('耶和华是我的牧者', 'The Lord is my shepherd'),
+      gloss('我必不致缺乏', 'I lack nothing'),
     ], night)
     const [first, second] = lay.rows
     expect(first!.cells).toEqual(wrapLine(zh, lay.zhPt, lay.pyPt)[0]!.cells)
     expect(first!.cells.every((cell) => cell.py)).toBe(true)
-    expect(first!.en?.lines.join(' ')).toBe('The LORD is my shepherd')
-    expect(first!.zhHeightPt).toBeCloseTo(lay.rowHeightPt, 5)
-    const enTop = first!.topPt! + first!.zhHeightPt! + first!.en!.gapPt
-    expect(enTop).toBeGreaterThan(first!.topPt! + first!.zhHeightPt! - 0.01)
     expect(second!.topPt!).toBeCloseTo(first!.topPt! + first!.heightPt! + lay.rowGapPt, 5)
-    expect(second!.en?.text).toBe('I shall not want')
-    expect(lay.blockHeightPt).toBeLessThanOrEqual(contentH + 0.05)
-    expect(lay.rows.at(-1)!.topPt! + lay.rows.at(-1)!.heightPt!).toBeLessThanOrEqual(CONTENT_BOTTOM_PT + 0.05)
+    expect(lay.subtitle?.lines).toEqual(['The Lord is my shepherd', 'I lack nothing'])
+    expect(lay.subtitle!.topPt).toBeGreaterThan(rowBottom(lay))
+    expect(lay.subtitle!.topPt + lay.subtitle!.heightPt).toBeLessThanOrEqual(footerTop)
+    expect(rowBottom(lay)).toBeLessThanOrEqual(CONTENT_BOTTOM_PT)
   })
 
-  it('wraps a long gloss inside the content width and still fits the slide', () => {
-    const text = 'He maketh me to lie down in green pastures he leadeth me beside the still waters he restoreth my soul'
+  it('wraps a long gloss inside the content width without running into the Chinese', () => {
+    const text = 'He makes me lie down in green pastures and he leads me beside quiet waters and he refreshes my soul'
     const lay = layoutSlide([gloss('他使我躺卧在青草地上', text)], night)
-    const en = lay.rows.at(-1)!.en!
-    expect(en.lines.length).toBeGreaterThan(1)
-    expect(en.lines.join(' ')).toBe(text)
-    for (const line of en.lines) expect(measureLatinPt(line, en.pt)).toBeLessThanOrEqual(CONTENT_W_PT)
-    expect(lay.blockHeightPt).toBeLessThanOrEqual(contentH + 0.05)
+    const sub = lay.subtitle!
+    expect(sub.lines.length).toBeGreaterThan(1)
+    expect(sub.lines.join(' ')).toBe(text)
+    for (const line of sub.lines) expect(measureLatinPt(line, sub.pt)).toBeLessThanOrEqual(CONTENT_W_PT)
+    expect(sub.topPt).toBeGreaterThan(rowBottom(lay))
+    expect(sub.topPt + sub.heightPt).toBeLessThanOrEqual(footerTop)
   })
 
-  it('fits four glossed lines without leaving the slide', () => {
-    const lay = layoutSlide(['一', '二', '三', '四'].map((zh) => gloss(zh, 'a short line of English')), night)
-    expect(lay.rows.filter((row) => row.en).length).toBe(4)
-    expect(lay.blockHeightPt).toBeLessThanOrEqual(contentH + 0.05)
+  it('fits four glossed lines without the Chinese, the subtitle, or the corner title overlapping', () => {
+    const lay = layoutSlide(['一', '二', '三', '四'].map((zh, i) => gloss(zh, `line ${i + 1} of the subtitle`)), night)
+    const sub = lay.subtitle!
+    expect(sub.lines).toHaveLength(4)
+    expect(lay.rows).toHaveLength(4)
+    expect(lay.rows.every((row) => !('en' in row))).toBe(true)
+    expect(sub.topPt).toBeGreaterThanOrEqual(rowBottom(lay))
+    expect(sub.topPt + sub.heightPt).toBeLessThanOrEqual(footerTop)
+    expect(lay.rows[0]!.topPt!).toBeGreaterThanOrEqual(CONTENT_TOP_PT)
     expect(lay.scale).toBeGreaterThanOrEqual(MIN_SCALE)
   })
 
   it('wrapEnglish breaks on spaces', () => {
-    const lines = wrapEnglish('He maketh me to lie down in green pastures', 28, 180)
+    const lines = wrapEnglish('He makes me lie down in green pastures', 28, 180)
     expect(lines.length).toBeGreaterThan(1)
-    expect(lines.join(' ')).toBe('He maketh me to lie down in green pastures')
-    expect(layoutEnglish('  ', 45)).toBeNull()
+    expect(lines.join(' ')).toBe('He makes me lie down in green pastures')
+    expect(layoutSubtitle(['  ', ''])).toBeNull()
   })
 })
