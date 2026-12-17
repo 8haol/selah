@@ -1,7 +1,7 @@
 'use client'
 import { annotateLine, getTheme, lineNeedsBreak, type SectionType } from '@selah/slide-engine'
 import { GhostChip, cx } from '@/core/ui'
-import { BLOCK_TYPES, blockIds, blockLines, newBlock, type LyricBlock } from '../blocks'
+import { BLOCK_TYPES, bilingualPaste, blockIds, blockLines, fillEnglish, newBlock, type LyricBlock } from '../blocks'
 import { typeName } from '../section-name'
 
 const THEME = getTheme('night')
@@ -34,6 +34,8 @@ export function LyricBlocksEditor({
       {blocks.map((b, i) => {
         const lines = blockLines(b)
         const long = lines.filter((zh) => lineNeedsBreak({ zh, pinyin: annotateLine(zh) }, THEME))
+        const enN = (b.english ?? '').split('\n').filter((l) => l.trim()).length
+        const mismatch = lines.length > 0 && enN > 0 && lines.length !== enN
         return (
           <div key={b.key} className="flex flex-col gap-2 rounded-xl bg-surface-3 px-4 pb-3 pt-3">
             <div className="flex items-center gap-2">
@@ -65,11 +67,35 @@ export function LyricBlocksEditor({
             <textarea
               value={b.text}
               onChange={(e) => patch(b.key, { text: e.target.value })}
+              onPaste={(e) => {
+                const parsed = bilingualPaste(e.clipboardData.getData('text'))
+                if (!parsed) return
+                e.preventDefault()
+                const el = e.currentTarget
+                const all = (el.selectionStart === 0 && el.selectionEnd === el.value.length) || !el.value.trim()
+                if (all) { patch(b.key, { text: parsed.zh, english: parsed.english }); return }
+                const text = el.value.slice(0, el.selectionStart) + parsed.zh + el.value.slice(el.selectionEnd)
+                patch(b.key, { text, english: fillEnglish(b.english, parsed.english) })
+              }}
               rows={Math.max(2, b.text.split('\n').length)}
               placeholder="在这里输入歌词，一行一句"
               aria-label={`${typeName(ids[i]!)} 歌词`}
               className="resize-none border-0 bg-transparent p-0 text-[15px] leading-[1.85] text-ink-2 outline-0 placeholder:text-ink-6"
             />
+            <div className="mt-0.5 border-t border-line pt-1.5">
+              <div className="text-[11px] text-ink-5">英文 · 一行对应一句</div>
+              <textarea
+                value={b.english ?? ''}
+                onChange={(e) => patch(b.key, { english: e.target.value })}
+                rows={Math.max(1, (b.english ?? '').split('\n').length)}
+                placeholder="英文翻译（可选），一行对应上面的一句中文"
+                aria-label={`${typeName(ids[i]!)} 英文`}
+                className="mt-0.5 w-full resize-none border-0 bg-transparent p-0 text-[13px] leading-[1.7] text-ink-4 outline-0 placeholder:text-ink-6"
+              />
+              {mismatch && (
+                <p className="text-[11px] leading-5 text-ink-5">英文 {enN} 行，中文 {lines.length} 行。对得上的显示在同一句下面，多出来的先空着。</p>
+              )}
+            </div>
             {long.length > 0 && (
               <p className={cx('rounded-md bg-accent-soft px-2.5 py-1.5 text-xs leading-5 text-accent-deep')}>
                 这行太长，投影时会缩小，建议断成两行：{long[0]!.slice(0, 14)}{long[0]!.length > 14 ? '…' : ''}

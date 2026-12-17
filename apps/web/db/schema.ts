@@ -43,6 +43,8 @@ export interface SetlistSettings {
   bigText: boolean
   /** 显示拼音 */
   pinyin: boolean
+  /** 显示英文. Lines without a translation are unchanged either way. */
+  english: boolean
   /** 每首歌前加标题页 */
   titleSlides: boolean
   /** 歌与歌之间空白页 */
@@ -58,7 +60,7 @@ export interface SetlistSettings {
 }
 
 export const SETLIST_DEFAULTS: SetlistSettings = {
-  linesPerSlide: 2, bigText: false, pinyin: true, titleSlides: true, blankBetween: true,
+  linesPerSlide: 2, bigText: false, pinyin: true, english: true, titleSlides: true, blankBetween: true,
   lineSpacing: 'normal', outline: 'none', anchor: 'top',
 }
 

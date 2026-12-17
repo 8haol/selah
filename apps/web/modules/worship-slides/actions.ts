@@ -8,7 +8,7 @@ import { wsSongs, wsDecks, wsSetlists, wsSetlistItems, type SongRow, type DeckRo
 import { getCurrentContext } from '@/core/context'
 import { buildSearchKey } from './search'
 import { rowToSong } from './song-row'
-import { parseLyrics, parseFlow, pruneFlow, expandFlow, buildDeck, FlowError, type Song } from '@selah/slide-engine'
+import { ENGLISH_MARK, parseLyrics, parseFlow, pruneFlow, expandFlow, buildDeck, FlowError, type Song } from '@selah/slide-engine'
 
 const songInputSchema = z.object({
   title: z.string().trim().min(1, '请填写歌名').max(120, '歌名太长了'),
@@ -111,10 +111,25 @@ export async function deleteSong(id: string): Promise<ActionResult> {
   } catch (e) { return failure(e) }
 }
 
+const lyricLineInput = z.union([
+  z.string().max(400, '有一行太长了'),
+  z.object({
+    zh: z.string().max(400, '有一行太长了'),
+    en: z.string().max(600, '有一行英文太长了').optional(),
+  }),
+])
+
 const sectionsSchema = z.array(z.object({
   id: z.string().trim().min(1).max(8),
-  lines: z.array(z.string().max(400, '有一行太长了')).max(60, '一段最多 60 行'),
+  lines: z.array(lyricLineInput).max(60, '一段最多 60 行'),
 })).min(1, '至少要留一段歌词').max(40, '段落太多了')
+
+function serializeLyricLine(line: z.infer<typeof lyricLineInput>): string | null {
+  const zh = (typeof line === 'string' ? line : line.zh).trim()
+  if (!zh) return null
+  const en = typeof line === 'string' ? '' : (line.en ?? '').replace(/\s+/g, ' ').trim()
+  return en ? `${zh}\n${ENGLISH_MARK}${en}` : zh
+}
 
 /**
  * Replace a song's lyrics from the setlist editor, where a section is just
@@ -125,7 +140,7 @@ export async function updateSongSections(songId: string, input: z.input<typeof s
   try {
     const data = sectionsSchema.parse(input)
     const text = data
-      .map((s) => `[${s.id}]\n${s.lines.map((l) => l.trim()).filter(Boolean).join('\n')}`)
+      .map((s) => `[${s.id}]\n${s.lines.map(serializeLyricLine).filter((l): l is string => !!l).join('\n')}`)
       .filter((block) => block.split('\n').length > 1)
       .join('\n\n')
     const sections = parseLyrics(text)
