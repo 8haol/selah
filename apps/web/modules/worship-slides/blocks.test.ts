@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseLyrics } from '@selah/slide-engine'
-import { blockIds, blocksFromSong, blocksFromTagged, blocksFromText, blocksToLyricsText, flowIds, newBlock } from './blocks'
+import { alignEnglish, assignEnglish, bilingualPaste, blockIds, blocksFromSong, blocksFromTagged, blocksFromText, blocksToLyricsText, blocksToSections, fillEnglish, flowIds, newBlock } from './blocks'
 
 describe('blockIds', () => {
   it('a lone verse is V; two verses are V1 and V2; choruses are C and C2', () => {
@@ -26,6 +26,44 @@ describe('blocksFromText', () => {
   })
   it('untagged paragraphs become verses', () => {
     expect(blockIds(blocksFromText('一\n二\n\n三\n四').blocks)).toEqual(['V1', 'V2'])
+  })
+  it('pairs an English line under Chinese, and leaves an all-English paragraph as lyrics', () => {
+    const { blocks } = blocksFromText('耶和华是我的牧者\nyē hé huá shì wǒ de mù zhě\nThe LORD is my shepherd\n我必不至缺乏\nI shall not want\n\nAmazing grace\nhow sweet the sound')
+    expect(blocks.map((b) => b.text)).toEqual(['耶和华是我的牧者\n我必不至缺乏', 'Amazing grace\nhow sweet the sound'])
+    expect(blocks[0]!.english).toBe('The LORD is my shepherd\nI shall not want')
+    expect(blocks[1]!.english).toBeUndefined()
+  })
+  it('reads a parenthetical translation on the same line', () => {
+    const pasted = bilingualPaste('耶和华是我的牧者（The LORD is my shepherd）\n我必不至缺乏 (I shall not want)')
+    expect(pasted).toEqual({
+      zh: '耶和华是我的牧者\n我必不至缺乏',
+      english: 'The LORD is my shepherd\nI shall not want',
+    })
+  })
+})
+
+describe('English round trip', () => {
+  it('saves and reads the gloss back onto the same line', () => {
+    const block = newBlock('verse', '耶和华是我的牧者\n我必不至缺乏', 'The LORD is my shepherd\nI shall not want')
+    const parsed = parseLyrics(blocksToLyricsText([block]))
+    expect(parsed[0]!.lines.map((l) => l.en)).toEqual(['The LORD is my shepherd', 'I shall not want'])
+    const song = { id: 's', title: '诗篇二十三', pinyinOverrides: {}, defaultFlow: 'V', sections: parsed }
+    const { blocks } = blocksFromSong(song)
+    expect(blocks[0]!.english).toBe('The LORD is my shepherd\nI shall not want')
+    expect(blocksToSections(blocks)[0]!.lines.map((l) => l.en)).toEqual(['The LORD is my shepherd', 'I shall not want'])
+  })
+  it('keeps a translation when a character is fixed, and when a line is inserted', () => {
+    const prev = [
+      { zh: '耶和华是我的牧者', en: 'The LORD is my shepherd' },
+      { zh: '我必不至缺乏', en: 'I shall not want' },
+    ]
+    expect(alignEnglish(prev, ['耶和华是我的牧者', '我必不至缺乏'])).toEqual(['The LORD is my shepherd', 'I shall not want'])
+    expect(alignEnglish(prev, ['耶和华是我牧者', '我必不至缺乏'])).toEqual(['The LORD is my shepherd', 'I shall not want'])
+    expect(alignEnglish(prev, ['耶和华是我的牧者', '', '我必不至缺乏'])).toEqual(['The LORD is my shepherd', undefined, 'I shall not want'])
+  })
+  it('does not overwrite English the user already typed', () => {
+    expect(fillEnglish('The LORD is my shepherd\n', 'A different line\nI shall not want')).toBe('The LORD is my shepherd\nI shall not want')
+    expect(assignEnglish(2, 'The LORD is my shepherd\nI shall not want')).toEqual(['The LORD is my shepherd', 'I shall not want'])
   })
 })
 

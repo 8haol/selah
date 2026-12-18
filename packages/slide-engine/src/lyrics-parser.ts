@@ -23,6 +23,13 @@ const WORDS: Array<[RegExp, SectionType]> = [
 
 export const SECTION_HEADER_PATTERNS = WORDS.map(([re]) => re.source)
 
+/**
+ * A line that carries the English for the Chinese line above it. Written by
+ * the editor when a song is saved; ordinary pasted lyrics never start this way,
+ * so a line of sung English stays a lyric line.
+ */
+export const ENGLISH_MARK = '@@en '
+
 /** Parse a header line like "[Verse 1]", "【副歌】", "主歌 2:", "PC". Returns null when the line is lyrics. */
 export function parseHeader(line: string): { type: SectionType; number: number | null } | null {
   const trimmed = line.trim()
@@ -74,6 +81,13 @@ export function parseLyrics(text: string): SongSection[] {
   for (const raw of rawLines) {
     const line = raw.trim()
     if (!line) { blankRun++; continue }
+    if (line.startsWith(ENGLISH_MARK)) {
+      const en = line.slice(ENGLISH_MARK.length).trim()
+      const prev = current?.lines.at(-1)
+      if (prev && en) prev.en = prev.en ? `${prev.en} ${en}` : en
+      blankRun = 0
+      continue
+    }
     if (hasHeader) {
       const h = parseHeader(line)
       if (h) { current = open(h.type, h.number); blankRun = 0; continue }

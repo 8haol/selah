@@ -173,7 +173,7 @@ export function ImportPanel({ from, setlistId }: { from: 'dash' | 'svc'; setlist
                   清空，重新导入
                 </button>
               </div>
-              <LyricBlocksEditor blocks={blocks} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} />
+              <LyricBlocksEditor blocks={blocks} title={name} onChange={setBlocks} onAdd={addBlock} onRemove={removeBlock} />
             </>
           ) : tab === 'paste' ? (
             <div className="flex flex-col gap-2.5">
@@ -181,7 +181,7 @@ export function ImportPanel({ from, setlistId }: { from: 'dash' | 'svc'; setlist
                 value={paste}
                 onChange={(e) => setPaste(e.target.value)}
                 aria-label="歌词"
-                placeholder={'把整首歌词贴在这里，段落之间空一行。\n写了“副歌”“[C]”“Chorus”这类标记的会自动认出来；没写也没关系，下一步可以逐段改。'}
+                placeholder={'把整首歌词贴在这里，段落之间空一行。\n写了“副歌”“[C]”“Chorus”这类标记的会自动认出来；没写也没关系，下一步可以逐段改。\n中文下面紧跟一行英文的，会收成这句的翻译。'}
                 className="min-h-[380px] resize-none rounded-2xl border-0 bg-surface-3 px-[22px] py-5 text-[15.5px] leading-[1.9] outline-0"
               />
               <div className="flex items-center gap-3">

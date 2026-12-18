@@ -2,6 +2,7 @@
 import { BUILTIN_THEMES, annotateLine, paginateLines, polyphonicChoices, type Slide, type SongSection, type Theme } from '@selah/slide-engine'
 import type { SetlistSettings } from '@/db/schema'
 import { GhostChip, Segmented, Toggle, cx } from '@/core/ui'
+import { bilingualPaste, fillEnglish } from '../blocks'
 import { ADDABLE, typeName } from '../section-name'
 import { SlideView } from './SlideView'
 
@@ -16,13 +17,14 @@ const AMBIGUOUS = ['单', '行', '乐', '长', '重', '降', '血', '还', '朝'
 /* ------------------------------------------------------------- 歌词 tab */
 
 export function LyricsPanel({
-  sections, theme, currentSectionId, overrides, onEdit, onAddSection, onRemoveSection, onPinyin,
+  sections, theme, currentSectionId, overrides, onEdit, onEditEnglish, onAddSection, onRemoveSection, onPinyin,
 }: {
   sections: SongSection[]
   theme: Theme
   currentSectionId: string | undefined
   overrides: Record<string, string>
-  onEdit: (sectionId: string, text: string) => void
+  onEdit: (sectionId: string, text: string, english?: string) => void
+  onEditEnglish: (sectionId: string, english: string) => void
   onAddSection: (prefix: string) => void
   onRemoveSection: (sectionId: string) => void
   onPinyin: (char: string, reading: string) => void
@@ -72,11 +74,32 @@ export function LyricsPanel({
             <textarea
               value={sec.lines.map((l) => l.zh).join('\n')}
               onChange={(e) => onEdit(sec.id, e.target.value)}
+              onPaste={(e) => {
+                const parsed = bilingualPaste(e.clipboardData.getData('text'))
+                if (!parsed) return
+                e.preventDefault()
+                const el = e.currentTarget
+                const all = (el.selectionStart === 0 && el.selectionEnd === el.value.length) || !el.value.trim()
+                if (all) { onEdit(sec.id, parsed.zh, parsed.english); return }
+                const text = el.value.slice(0, el.selectionStart) + parsed.zh + el.value.slice(el.selectionEnd)
+                onEdit(sec.id, text, fillEnglish(sec.lines.map((l) => l.en ?? '').join('\n'), parsed.english))
+              }}
               rows={Math.max(2, sec.lines.length)}
               placeholder="在这里输入歌词，一行一句"
               aria-label={`${typeName(sec.id)} 歌词`}
               className="resize-none border-0 bg-transparent p-0 text-[14.5px] leading-[1.85] text-ink-2 outline-0 placeholder:text-ink-6"
             />
+            <div className="mt-0.5 border-t border-line pt-1.5">
+              <div className="text-[11px] text-ink-5">英文 · 一行对应一句</div>
+              <textarea
+                value={sec.lines.map((l) => l.en ?? '').join('\n')}
+                onChange={(e) => onEditEnglish(sec.id, e.target.value)}
+                rows={Math.max(1, sec.lines.length)}
+                placeholder="英文翻译（可选），一行对应上面的一句中文"
+                aria-label={`${typeName(sec.id)} 英文`}
+                className="mt-0.5 w-full resize-none border-0 bg-transparent p-0 text-[13px] leading-[1.7] text-ink-4 outline-0 placeholder:text-ink-6"
+              />
+            </div>
           </div>
         )
       })}
@@ -294,6 +317,7 @@ export function SettingsPanel({
       </div>
       <div className="h-px bg-line" />
       <Toggle label="显示拼音" checked={settings.pinyin} onChange={(v) => onChange({ pinyin: v })} />
+      <Toggle label="显示英文" checked={settings.english} onChange={(v) => onChange({ english: v })} />
       <Toggle label="每首歌前加标题页" checked={settings.titleSlides} onChange={(v) => onChange({ titleSlides: v })} />
       <Toggle label="歌与歌之间空白页" checked={settings.blankBetween} onChange={(v) => onChange({ blankBetween: v })} />
     </>

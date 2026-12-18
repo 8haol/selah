@@ -1,6 +1,6 @@
 import type { LineSpacing, LyricLine, OutlineWeight, Slide, SlideDeck, Song, TextAnchor, Theme } from './types'
 import { expandFlow } from './flow'
-import { annotateSong, annotateLine, joinPinyin, stripPinyin } from './pinyin'
+import { annotateSong, annotateLine, joinPinyin, stripEnglish, stripPinyin } from './pinyin'
 import { sectionLabel } from './lyrics-parser'
 import { getTheme, tunedTheme } from './themes'
 import { countRows, songFit } from './layout'
@@ -28,6 +28,11 @@ export interface BuildDeckInput {
   outline?: OutlineWeight
   /** 文字位置. Default top: a song's first row stays put from slide to slide. */
   anchor?: TextAnchor
+  /**
+   * 显示英文. Default true: a line's English is drawn under its Chinese.
+   * False removes it, so the slide matches a song that never had any.
+   */
+  english?: boolean
 }
 
 /** The small line under a title. The key is for the band's charts, not the projector. */
@@ -113,6 +118,7 @@ export function buildDeck(input: BuildDeckInput): SlideDeck {
   }
   const tune = display
   const showPinyin = input.pinyin !== false
+  const showEnglish = input.english !== false
   const withTitles = input.titleSlides !== false
   const slides: Slide[] = []
   const flows: Record<string, string> = {}
@@ -125,7 +131,13 @@ export function buildDeck(input: BuildDeckInput): SlideDeck {
     if (themeId !== deckTheme.id) mixed = true
     themes[song.id] = themeId
     const theme = tunedTheme(getTheme(themeId), tune)
-    const py = (line: LyricLine) => (showPinyin ? line : stripPinyin(line))
+    const py = (line: LyricLine): LyricLine => {
+      const withPy = showPinyin ? line : stripPinyin(line)
+      if (!showEnglish) return stripEnglish(withPy)
+      const en = withPy.en?.trim()
+      if (!en) return stripEnglish(withPy)
+      return en === withPy.en ? withPy : { ...withPy, en }
+    }
 
     const flow = (input.flows[song.id] ?? song.defaultFlow ?? '').trim() || song.defaultFlow
     flows[song.id] = flow

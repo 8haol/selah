@@ -152,3 +152,10 @@ export function isPinyinFor(zh: string, line: string): boolean {
 export function stripPinyin(line: LyricLine): LyricLine {
   return { ...line, pinyin: line.pinyin.map(() => '') }
 }
+
+/** The same line without its English row — the 显示英文 switch, off. A line that had none comes back as itself. */
+export function stripEnglish(line: LyricLine): LyricLine {
+  if (!line.en) return line
+  const { en: _en, ...rest } = line
+  return rest
+}

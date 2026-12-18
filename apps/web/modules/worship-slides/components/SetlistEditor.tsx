@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import {
-  annotateLine, buildDeck, deckFileName, getTheme, parseFlow, pruneFlow, renderPptxBytes,
+  annotateLine, buildDeck, deckFileName, getTheme, parseFlow, pruneFlow, renderPptxBytes, stripEnglish,
   sectionIdFor, slideKeys, slideTheme, tunedTheme, type DeckEdits, type Slide, type SongSection,
 } from '@selah/slide-engine'
 import type { SetlistSettings } from '@/db/schema'
@@ -17,6 +17,7 @@ import { InlineError, Segmented, cx, pillClass } from '@/core/ui'
 import { SlideView, posterSrc, slideLabel, type CharPick } from './SlideView'
 import { PinyinPicker } from './PinyinPicker'
 import { FindReplace } from './FindReplace'
+import { alignEnglish, assignEnglish } from '../blocks'
 import { carrySpotFixes, replaceCharAt, replaceInSong, type SongText } from '../replace'
 import { FlowPanel, LyricsPanel, SettingsPanel, ThemePanel } from './SetlistPanels'
 import { typeName } from '../section-name'
@@ -44,8 +45,8 @@ const SAMPLE_LINES = ['我心满溢　我心满溢']
  * moment it is typed, and an Enter at the end of a line. The deck build skips
  * blank lines and the server trims on save.
  */
-function linesFrom(text: string, overrides: Record<string, string>) {
-  return text.split('\n').map((zh) => ({ zh, pinyin: annotateLine(zh, overrides) }))
+function linesFrom(text: string, overrides: Record<string, string>, english: (string | undefined)[]) {
+  return text.split('\n').map((zh, i) => ({ zh, pinyin: annotateLine(zh, overrides), ...(english[i] ? { en: english[i] } : {}) }))
 }
 
 /** Wait this long after the last keystroke before saving lyrics. */
@@ -153,7 +154,10 @@ export function SetlistEditor({ initial }: { initial: SetlistView }) {
     const run = () => {
       pendingSaves.current.delete(songId)
       start(async () => {
-        const r = await updateSongSections(songId, sections.map((s) => ({ id: s.id, lines: s.lines.map((l) => l.zh) })))
+        const r = await updateSongSections(songId, sections.map((s) => ({
+          id: s.id,
+          lines: s.lines.map((l) => ({ zh: l.zh, ...(l.en?.trim() ? { en: l.en.replace(/\s+/g, ' ').trim() } : {}) })),
+        })))
         if (!r.ok) setError(r.message)
       })
     }
@@ -163,10 +167,29 @@ export function SetlistEditor({ initial }: { initial: SetlistView }) {
     pendingSaves.current.set(songId, { timer: setTimeout(run, delay), run })
   }
 
-  const onEditSection = (sectionId: string, text: string) => {
+  const onEditSection = (sectionId: string, text: string, english?: string) => {
     if (!song) return
     const overrides = song.song.pinyinOverrides
-    const sections = song.song.sections.map((s) => (s.id === sectionId ? { ...s, lines: linesFrom(text, overrides) } : s))
+    const sections = song.song.sections.map((s) => {
+      if (s.id !== sectionId) return s
+      const zhLines = text.split('\n')
+      const ens = english !== undefined ? assignEnglish(zhLines.length, english) : alignEnglish(s.lines, zhLines)
+      return { ...s, lines: linesFrom(text, overrides, ens) }
+    })
+    patchSong(index, (s) => ({ ...s, song: { ...s.song, sections } }))
+    saveSections(song.song.id, sections)
+  }
+
+  const onEditEnglish = (sectionId: string, english: string) => {
+    if (!song) return
+    const sections = song.song.sections.map((s) => {
+      if (s.id !== sectionId) return s
+      const ens = assignEnglish(s.lines.length, english)
+      return {
+        ...s,
+        lines: s.lines.map((l, i) => (ens[i] ? { ...l, en: ens[i] } : stripEnglish(l))),
+      }
+    })
     patchSong(index, (s) => ({ ...s, song: { ...s.song, sections } }))
     saveSections(song.song.id, sections)
   }
@@ -525,6 +548,7 @@ export function SetlistEditor({ initial }: { initial: SetlistView }) {
                     currentSectionId={slide?.sectionId}
                     overrides={song.song.pinyinOverrides}
                     onEdit={onEditSection}
+                    onEditEnglish={onEditEnglish}
                     onAddSection={onAddSection}
                     onRemoveSection={onRemoveSection}
                     onPinyin={onPinyin}

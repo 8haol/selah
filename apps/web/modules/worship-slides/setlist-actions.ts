@@ -388,6 +388,7 @@ const settingsPatch = z.object({
   linesPerSlide: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
   bigText: z.boolean().optional(),
   pinyin: z.boolean().optional(),
+  english: z.boolean().optional(),
   titleSlides: z.boolean().optional(),
   blankBetween: z.boolean().optional(),
   lineSpacing: z.enum(['tight', 'normal', 'loose']).optional(),

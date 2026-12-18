@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { cx } from '@/core/ui'
 import {
-  layoutMeta, layoutSlide, layoutTitle, outlinePt, BADGE, CONTENT_X_PT, CONTENT_W_PT, FOOTER, META_LINE, PY_LINE, SLIDE_W_PT, SLIDE_H_PT, ZH_LINE, type Slide, type Theme,
+  layoutMeta, layoutSlide, layoutTitle, outlinePt, BADGE, CONTENT_X_PT, CONTENT_W_PT, EN_LINE, FOOTER, META_LINE, PY_LINE, SLIDE_W_PT, SLIDE_H_PT, ZH_LINE, type Slide, type Theme,
 } from '@selah/slide-engine'
 
 const PX = 1920 / SLIDE_W_PT          // 2.6667 px per pt
@@ -117,6 +117,11 @@ export function SlideView({ slide, theme, static: isStatic = false, frameClassNa
                 ))}
               </div>
             ))}
+            {lay.subtitle && (
+              <div style={{ position: 'absolute', left: px(CONTENT_X_PT), width: px(CONTENT_W_PT), top: px(lay.subtitle.topPt), textAlign: 'center', fontFamily: FONT_PY, fontSize: px(lay.subtitle.pt), lineHeight: `${px(lay.subtitle.pt * EN_LINE)}px`, fontWeight: 400, color: theme.colors.zh, textShadow: sh, ...stroke(theme, lay.subtitle.pt) }}>
+                {lay.subtitle.lines.map((ln, i) => <div key={i}>{ln}</div>)}
+              </div>
+            )}
           </>
         )}
       </div>

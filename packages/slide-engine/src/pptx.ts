@@ -2,7 +2,7 @@ import PptxGenJS from 'pptxgenjs'
 import JSZip from 'jszip'
 import type { SlideDeck, Theme } from './types'
 import { getTheme, slideTheme } from './themes'
-import { layoutMeta, layoutSlide, layoutTitle, outlinePt, badgeWidthPt, rowHeightPt, BADGE, PY_LINE, ZH_LINE, CONTENT_X_PT, CONTENT_W_PT, FOOTER, META_LINE, META_TOP_PT, SLIDE_H_PT, SLIDE_W_PT } from './layout'
+import { layoutMeta, layoutSlide, layoutTitle, outlinePt, badgeWidthPt, rowHeightPt, BADGE, EN_LINE, PY_LINE, ZH_LINE, CONTENT_X_PT, CONTENT_W_PT, FOOTER, META_LINE, META_TOP_PT, SLIDE_H_PT, SLIDE_W_PT, type SubtitleLayout } from './layout'
 import { dedupeMedia, injectVideoTiming } from './pptx-post'
 
 export interface ThemeAssets {
@@ -183,6 +183,29 @@ export async function renderPptx(deck: SlideDeck, assets: RenderAssets): Promise
       })
     }
 
+    const addSubtitle = (sub: SubtitleLayout) => {
+      const runs = (color: string, outline?: { color: string; size: number }) => sub.lines.map((text, i) => ({
+        text,
+        options: {
+          fontFace: theme.fonts.pinyin, fontSize: sub.pt, color, lineSpacing: sub.pt * EN_LINE,
+          breakLine: i < sub.lines.length - 1,
+          ...(outline ? { outline } : {}),
+        },
+      }))
+      const place = {
+        x: inch(CONTENT_X_PT), y: inch(sub.topPt), w: inch(CONTENT_W_PT), h: inch(sub.heightPt),
+        margin: 0, align: 'center' as const, valign: 'top' as const, fit: 'none' as const, wrap: false,
+      }
+      const o = outlinePt(theme, sub.pt)
+      if (o) {
+        const edge = hex(o.color)
+        s.addText(runs(edge, { color: edge, size: o.widthPt }), { ...place, shadow: newShadow() })
+        s.addText(runs(hex(theme.colors.zh)), place)
+        return
+      }
+      s.addText(runs(hex(theme.colors.zh)), { ...place, shadow: newShadow() })
+    }
+
     const lay = layoutSlide(slide.lines, theme, slide.fit)
     lay.rows.forEach((row, ri) => {
       const y = row.topPt ?? lay.topPt + ri * (lay.rowHeightPt + lay.rowGapPt)
@@ -197,6 +220,7 @@ export async function renderPptx(deck: SlideDeck, assets: RenderAssets): Promise
         x += cell.widthPt + (cell.gapAfter && cellIndex < row.cells.length - 1 ? 0.5 * lay.zhPt : 0)
       }
     })
+    if (lay.subtitle) addSubtitle(lay.subtitle)
   }
   return pptx
 }

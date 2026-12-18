@@ -68,6 +68,7 @@ export function SongForm({ mode, song }: { mode: 'create'; song?: undefined } | 
           <h2 className="text-sm font-medium text-ink">歌词段落</h2>
           <LyricBlocksEditor
             blocks={blocks}
+            title={title}
             onChange={setBlocks}
             onAdd={(b) => { setBlocks((xs) => [...xs, b]); setFlow((f) => [...f, b.key]) }}
             onRemove={(key) => { setBlocks((xs) => xs.filter((b) => b.key !== key)); setFlow((f) => f.filter((k) => k !== key)) }}
