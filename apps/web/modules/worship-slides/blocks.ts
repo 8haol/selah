@@ -1,4 +1,4 @@
-import { ENGLISH_MARK, expandFlow, isPinyinFor, parseHeader, sectionIdFor, type SectionType, type Song, type SongSection } from '@selah/slide-engine'
+import { ENGLISH_MARK, expandFlow, isPinyinFor, normalizeLyricText, parseHeader, sectionIdFor, type SectionType, type Song, type SongSection } from '@selah/slide-engine'
 
 /**
  * One block of lyrics as the import and edit screens show it: a kind
@@ -42,7 +42,7 @@ export function typeOfTag(tag: string): SectionType {
 }
 
 export function blockLines(block: LyricBlock): string[] {
-  return block.text.split('\n').map((l) => l.trim()).filter(Boolean)
+  return block.text.split('\n').map((l) => normalizeLyricText(l.trim())).filter(Boolean)
 }
 
 /** The section id each block saves under, in block order. */
@@ -82,7 +82,7 @@ export function pairBilingualLines(raw: string[]): Array<{ zh: string; en?: stri
   const lines: string[] = []
   let prev = ''
   for (const rawLine of raw) {
-    const line = rawLine.trim()
+    const line = normalizeLyricText(rawLine.trim())
     if (!line) continue
     if (prev && isPinyinFor(prev, line)) { prev = ''; continue }
     lines.push(line)
@@ -157,7 +157,7 @@ export function bilingualPaste(text: string): { zh: string; english: string } | 
 
 /** Chinese lines with the English that shares their index. Blank Chinese lines are skipped, and so is the English beside them. */
 function pairedFromBlock(block: LyricBlock): Array<{ zh: string; en?: string }> {
-  const zhLines = block.text.split('\n').map((line) => line.trim())
+  const zhLines = block.text.split('\n').map((line) => normalizeLyricText(line.trim()))
   const enLines = (block.english ?? '').split('\n')
   const out: Array<{ zh: string; en?: string }> = []
   for (let i = 0; i < zhLines.length; i++) {
@@ -207,7 +207,7 @@ export function blocksFromSong(song: Song): { blocks: LyricBlock[]; flow: string
     const english = s.lines.some((l) => l.en?.trim())
       ? s.lines.map((l) => l.en ?? '').join('\n').replace(/\n+$/, '')
       : undefined
-    return newBlock(s.type, s.lines.map((l) => l.zh).join('\n'), english)
+    return newBlock(s.type, s.lines.map((l) => normalizeLyricText(l.zh)).join('\n'), english)
   })
   const keyOf = new Map(song.sections.map((s, i) => [s.id, blocks[i]!.key]))
   let flow: string[]
@@ -222,7 +222,7 @@ export function blocksFromSong(song: Song): { blocks: LyricBlock[]; flow: string
 
 /** Recognised sections (tag + lines) and the sheet's singing order. */
 export function blocksFromTagged(sections: Array<{ tag: string; lines: string[] }>, tagFlow: string[]): { blocks: LyricBlock[]; flow: string[] } {
-  const blocks = sections.map((s) => newBlock(typeOfTag(s.tag), s.lines.join('\n')))
+  const blocks = sections.map((s) => newBlock(typeOfTag(s.tag), s.lines.map(normalizeLyricText).join('\n')))
   const keyOf = new Map(sections.map((s, i) => [s.tag, blocks[i]!.key]))
   const flow = tagFlow.map((t) => keyOf.get(t)).filter((k): k is string => !!k)
   return { blocks, flow: flow.length ? flow : blocks.map((b) => b.key) }
@@ -244,7 +244,7 @@ export function blocksFromText(raw: string): { blocks: LyricBlock[]; flow: strin
   let cur: { tag: string | null; lines: string[] } | null = null
   let prev = ''
   for (const rawLine of raw.replace(/\r\n?/g, '\n').split('\n')) {
-    const line = rawLine.trim()
+    const line = normalizeLyricText(rawLine.trim())
     if (!line) { cur = null; prev = ''; continue }
     if (prev && isPinyinFor(prev, line)) { prev = ''; continue }
     const head = parseHeader(line)

@@ -1,6 +1,6 @@
 'use client'
 import { useMemo, useState } from 'react'
-import { annotateLine, polyphonicChoices, isChinese, type SongSection } from '@selah/slide-engine'
+import { annotateLine, normalizeHanChar, polyphonicChoices, isChinese, type SongSection } from '@selah/slide-engine'
 
 export function PinyinEditor({ sections, overrides, onChange }: { sections: SongSection[]; overrides: Record<string, string>; onChange: (o: Record<string, string>) => void }) {
   // Most songs have 15–20 polyphonic characters and almost all defaults are right,
@@ -11,7 +11,8 @@ export function PinyinEditor({ sections, overrides, onChange }: { sections: Song
     for (const s of sections) for (const l of s.lines) {
       const chars = [...l.zh]
       const def = annotateLine(l.zh)
-      chars.forEach((ch, i) => {
+      chars.forEach((raw, i) => {
+        const ch = normalizeHanChar(raw)
         if (!isChinese(ch) || seen.has(ch)) return
         const choices = polyphonicChoices(ch)
         if (choices.length > 1) seen.set(ch, { def: def[i] ?? '', choices })

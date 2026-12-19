@@ -39,6 +39,10 @@ describe('parseLyrics', () => {
   it('returns [] for empty input', () => {
     expect(parseLyrics('   \n ')).toEqual([])
   })
+  it('folds Kangxi radicals on parse and keeps full-width punctuation', () => {
+    const s = parseLyrics('[V]\n在⿊暗中我们等待，哈利路亚。')
+    expect(s[0]!.lines[0]!.zh).toBe('在黑暗中我们等待，哈利路亚。')
+  })
   it('attaches an @@en line to the Chinese above it and leaves other lines alone', () => {
     const s = parseLyrics('[V]\n耶和华是我的牧者\n@@en The LORD is my shepherd\n我必不至缺乏\n@@en I shall not want')
     expect(s[0]!.lines.map((l) => [l.zh, l.en])).toEqual([

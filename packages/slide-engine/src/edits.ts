@@ -1,4 +1,5 @@
 import type { DeckEdits, LyricLine, Slide, SlideDeck } from './types'
+import { normalizeLyricText } from './han'
 import { annotateLine, joinPinyin, stripPinyin } from './pinyin'
 
 /**
@@ -46,7 +47,8 @@ export function applyDeckEdits(deck: SlideDeck, edits: DeckEdits | undefined, op
   const keys = slideKeys(deck)
   const showPinyin = opts.pinyin !== false
   const line = (zh: string, songId?: string): LyricLine => {
-    const l = { zh, pinyin: annotateLine(zh, (songId && opts.overrides?.[songId]) || {}) }
+    const clean = normalizeLyricText(zh)
+    const l = { zh: clean, pinyin: annotateLine(zh, (songId && opts.overrides?.[songId]) || {}) }
     return showPinyin ? l : stripPinyin(l)
   }
   const removed = new Map((edits?.removed ?? []).map((r) => [r.key, r.was]))

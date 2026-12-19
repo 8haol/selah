@@ -27,6 +27,10 @@ describe('blocksFromText', () => {
   it('untagged paragraphs become verses', () => {
     expect(blockIds(blocksFromText('一\n二\n\n三\n四').blocks)).toEqual(['V1', 'V2'])
   })
+  it('folds Kangxi radicals from a paste and keeps full-width punctuation', () => {
+    const { blocks } = blocksFromText('在⿊暗中我们等待，哈利路亚。')
+    expect(blocks[0]!.text).toBe('在黑暗中我们等待，哈利路亚。')
+  })
   it('pairs an English line under Chinese, and leaves an all-English paragraph as lyrics', () => {
     const { blocks } = blocksFromText('耶和华是我的牧者\nyē hé huá shì wǒ de mù zhě\nThe LORD is my shepherd\n我必不至缺乏\nI shall not want\n\nAmazing grace\nhow sweet the sound')
     expect(blocks.map((b) => b.text)).toEqual(['耶和华是我的牧者\n我必不至缺乏', 'Amazing grace\nhow sweet the sound'])

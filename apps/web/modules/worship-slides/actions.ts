@@ -7,8 +7,8 @@ import { getDb } from '@/db/client'
 import { wsSongs, wsDecks, wsSetlists, wsSetlistItems, type SongRow, type DeckRow } from '@/db/schema'
 import { getCurrentContext } from '@/core/context'
 import { buildSearchKey } from './search'
-import { rowToSong } from './song-row'
-import { ENGLISH_MARK, parseLyrics, parseFlow, pruneFlow, expandFlow, buildDeck, FlowError, type Song } from '@selah/slide-engine'
+import { normalizeSongRow, rowToSong } from './song-row'
+import { ENGLISH_MARK, parseLyrics, parseFlow, pruneFlow, expandFlow, buildDeck, FlowError, normalizeLyricText, type Song } from '@selah/slide-engine'
 
 const songInputSchema = z.object({
   title: z.string().trim().min(1, '请填写歌名').max(120, '歌名太长了'),
@@ -50,15 +50,16 @@ function failure(e: unknown): { ok: false; message: string } {
 
 function prepare(input: SongInput) {
   const data = songInputSchema.parse(input)
+  const title = normalizeLyricText(data.title)
   const sections = parseLyrics(data.lyricsText)
   if (sections.length === 0) throw new UserError('没有识别到任何歌词段落')
-  const song: Song = { id: 'tmp', title: data.title, sections, pinyinOverrides: data.pinyinOverrides, defaultFlow: '' }
+  const song: Song = { id: 'tmp', title, sections, pinyinOverrides: data.pinyinOverrides, defaultFlow: '' }
   const flowInput = data.defaultFlow || sections.map((s) => s.id).join(' ')
   expandFlow(song, flowInput)
   return {
-    title: data.title, titleEn: data.titleEn || null, artist: data.artist || null, key: data.key || null,
+    title, titleEn: data.titleEn || null, artist: data.artist || null, key: data.key || null,
     sections, pinyinOverrides: data.pinyinOverrides, defaultFlow: parseFlow(flowInput).join(' '),
-    searchKey: buildSearchKey({ title: data.title, titleEn: data.titleEn, artist: data.artist }),
+    searchKey: buildSearchKey({ title, titleEn: data.titleEn, artist: data.artist }),
     createdByName: data.createdByName || null,
   }
 }
@@ -73,14 +74,14 @@ export async function listSongs(query?: string): Promise<SongRow[]> {
     isNull(wsSongs.deletedAt),
     q ? ilike(wsSongs.searchKey, `%${q}%`) : undefined,
   )
-  return db.select().from(wsSongs).where(where).orderBy(desc(wsSongs.updatedAt)).limit(200)
+  return (await db.select().from(wsSongs).where(where).orderBy(desc(wsSongs.updatedAt)).limit(200)).map(normalizeSongRow)
 }
 
 export async function getSong(id: string): Promise<SongRow | null> {
   const { orgId } = await getCurrentContext()
   const db = await getDb()
   const rows = await db.select().from(wsSongs).where(and(eq(wsSongs.id, id), eq(wsSongs.orgId, orgId), isNull(wsSongs.deletedAt))).limit(1)
-  return rows[0] ?? null
+  return rows[0] ? normalizeSongRow(rows[0]) : null
 }
 
 export async function createSong(input: SongInput): Promise<ActionResult<{ id: string }>> {
@@ -171,7 +172,7 @@ const songTitleSchema = songInputSchema.shape.title
 /** Just the title, as corrected from the setlist preview. The search key follows it. */
 export async function updateSongTitle(songId: string, title: string): Promise<ActionResult> {
   try {
-    const name = songTitleSchema.parse(title)
+    const name = normalizeLyricText(songTitleSchema.parse(title))
     const { orgId } = await getCurrentContext()
     const db = await getDb()
     const where = and(eq(wsSongs.id, songId), eq(wsSongs.orgId, orgId), isNull(wsSongs.deletedAt))
