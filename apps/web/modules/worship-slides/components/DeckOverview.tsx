@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { nanoid } from 'nanoid'
-import { annotateLine, slideText, slideTheme, stripPinyin, type DeckEdits, type Slide, type SlideDeck } from '@selah/slide-engine'
+import { annotateLine, normalizeLyricText, slideText, slideTheme, stripPinyin, type DeckEdits, type Slide, type SlideDeck } from '@selah/slide-engine'
 import { InlineError, Modal, Pill, cx } from '@/core/ui'
 import { SlideView } from './SlideView'
 import { typeName } from '../section-name'
@@ -165,7 +165,8 @@ function SlideTextModal({ slide, deck, after, showPinyin, onSave, onClose }: {
   // a new page takes the theme of the slide it follows
   const near = slide ?? deck.slides.find((s) => s.key === after) ?? deck.slides[0]
   const line = (zh: string) => {
-    const l = { zh, pinyin: annotateLine(zh) }
+    const clean = normalizeLyricText(zh)
+    const l = { zh: clean, pinyin: annotateLine(clean) }
     return showPinyin ? l : stripPinyin(l)
   }
   const preview: Slide = isTitle

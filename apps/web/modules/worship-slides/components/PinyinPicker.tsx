@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { annotateLine, polyphonicChoices, spotKey } from '@selah/slide-engine'
+import { annotateLine, normalizeHanChar, polyphonicChoices, spotKey } from '@selah/slide-engine'
 import { cx } from '@/core/ui'
 import { spotChar, withToneMark } from '../tone'
 
@@ -22,9 +22,10 @@ export function PinyinPicker({
   onReplaceChar?: (to: string, everywhere: boolean) => void
   onClose: () => void
 }) {
-  const char = [...zh][at] ?? ''
+  const raw = [...zh][at] ?? ''
+  const char = normalizeHanChar(raw)
   const key = spotKey(zh, at)
-  const [everywhere, setEverywhere] = useState(overrides[key] === undefined && overrides[char] !== undefined)
+  const [everywhere, setEverywhere] = useState(overrides[key] === undefined && (overrides[char] !== undefined || overrides[raw] !== undefined))
   const [typed, setTyped] = useState('')
   const [newChar, setNewChar] = useState('')
   const current = annotateLine(zh, overrides)[at] ?? ''

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import {
   annotateLine, buildDeck, deckFileName, getTheme, parseFlow, pruneFlow, renderPptxBytes, stripEnglish,
-  sectionIdFor, slideKeys, slideTheme, tunedTheme, type DeckEdits, type Slide, type SongSection,
+  normalizeLyricText, sectionIdFor, slideKeys, slideTheme, tunedTheme, type DeckEdits, type Slide, type SongSection,
 } from '@selah/slide-engine'
 import type { SetlistSettings } from '@/db/schema'
 import type { SetlistView } from '../setlist-actions'
@@ -46,7 +46,10 @@ const SAMPLE_LINES = ['我心满溢　我心满溢']
  * blank lines and the server trims on save.
  */
 function linesFrom(text: string, overrides: Record<string, string>, english: (string | undefined)[]) {
-  return text.split('\n').map((zh, i) => ({ zh, pinyin: annotateLine(zh, overrides), ...(english[i] ? { en: english[i] } : {}) }))
+  return text.split('\n').map((zh, i) => {
+    const clean = normalizeLyricText(zh)
+    return { zh: clean, pinyin: annotateLine(clean, overrides), ...(english[i] ? { en: english[i] } : {}) }
+  })
 }
 
 /** Wait this long after the last keystroke before saving lyrics. */

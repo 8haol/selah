@@ -1,5 +1,6 @@
 import { generateText, Output } from 'ai'
 import { createOpenAI } from '@ai-sdk/openai'
+import { normalizeLyricText } from '@selah/slide-engine'
 import { z } from 'zod'
 
 // Reading a dense page with reasoning on takes 20–50s.
@@ -115,7 +116,7 @@ export async function POST(req: Request) {
     const byText = new Map<string, string>()
     for (const s of output.sections) {
       const tag = s.tag.trim().toUpperCase()
-      const lines = s.lines.map((l) => l.trim()).filter(Boolean)
+      const lines = s.lines.map((l) => normalizeLyricText(l.trim())).filter(Boolean)
       if (!TAG.test(tag) || lines.length === 0 || alias.has(tag)) continue
       // punctuation can differ between two copies of the same chorus
       const key = lines.join('').replace(/[\s，。！？、；：,.!?;:]/g, '')
@@ -129,7 +130,7 @@ export async function POST(req: Request) {
     const flow = output.flow.map((t) => alias.get(t.trim().toUpperCase())).filter((t): t is string => !!t)
 
     const result: RecognizeResult = {
-      title: output.title.trim(),
+      title: normalizeLyricText(output.title.trim()),
       artist: output.artist?.trim() || null,
       sections,
       flow: flow.length ? flow : sections.map((s) => s.tag),

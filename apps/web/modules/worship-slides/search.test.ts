@@ -10,4 +10,7 @@ describe('buildSearchKey', () => {
     expect(k).toContain('psalm23')
     expect(k).toBe(k.toLowerCase())
   })
+  it('reads a title that still has Kangxi radicals', () => {
+    expect(buildSearchKey({ title: '⿊暗' })).toContain('heian')
+  })
 })
