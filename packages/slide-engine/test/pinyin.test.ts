@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { annotateLine, annotateSong, polyphonicChoices, joinPinyin, spotKey, isPinyinFor } from '../src/pinyin.js'
+import { annotateLine, annotateSong, polyphonicChoices, joinPinyin, spotKey, isPinyinFor, normalizeSong } from '../src/pinyin.js'
+import { normalizeLyricText } from '../src/han.js'
 import type { Song } from '../src/types.js'
 
 describe('annotateLine', () => {
@@ -86,6 +87,59 @@ describe('著 and spot overrides', () => {
     expect(annotateLine(line, { [spotKey(line, 5)]: 'zháo' })).toEqual(annotateLine(line).map((p, i) => (i === 5 ? 'zháo' : p)))
     expect(annotateLine('另一行着', { [spotKey(line, 5)]: 'zháo' })[3]).toBe('zhe')
     expect(annotateLine(line, { 着: 'zháo' }).filter((p) => p === 'zháo')).toHaveLength(2)
+  })
+})
+
+describe('Kangxi radicals and compatibility ideographs', () => {
+  const radicals = '⾃⼥⽗⼦⼀⾄⾼⽢⼗⾯⽣⽯⽺⽴⾝⽕⾳⾎⿊'
+  const standard = '自女父子一至高甘十面生石羊立身火音血黑'
+  const line = '在⿊暗中我们等待'
+  const punct = '我们在这里，哈利路亚。你来吗？赞美主！耶稣：道路…（阿们）'
+
+  it('maps Kangxi radicals to the standard characters and leaves full-width punctuation alone', () => {
+    expect(normalizeLyricText(line)).toBe('在黑暗中我们等待')
+    expect(normalizeLyricText(radicals)).toBe(standard)
+    expect(normalizeLyricText(punct)).toBe(punct)
+    expect(normalizeLyricText(punct).normalize('NFKC')).not.toBe(punct)
+  })
+
+  it('reads toned pinyin for a line that still stores Kangxi radicals', () => {
+    expect(annotateLine(line)).toEqual(annotateLine('在黑暗中我们等待'))
+    expect(annotateLine(line)[1]).toBe('hēi')
+    expect(annotateLine(radicals)).toEqual(annotateLine(standard))
+    expect(annotateLine(radicals).every(Boolean)).toBe(true)
+  })
+
+  it('offers real polyphonic readings for a radical, not the radical itself', () => {
+    expect(polyphonicChoices('⿊')).toEqual(polyphonicChoices('黑'))
+    expect(polyphonicChoices('⿊')).toContain('hēi')
+    expect(polyphonicChoices('⿊')).not.toContain('⿊')
+    expect(polyphonicChoices('⾏')).toContain('xíng')
+  })
+
+  it('keeps a spot override keyed by a stored radical line', () => {
+    expect(annotateLine(line, { [spotKey(line, 1)]: 'hè' })[1]).toBe('hè')
+    expect(annotateLine(line, { '⿊': 'hè' })[1]).toBe('hè')
+    expect(annotateLine(line, { [spotKey('在黑暗中我们等待', 1)]: 'hè' })[1]).toBe('hè')
+  })
+
+  it('rewrites a stored song onto standard characters and carries its overrides', () => {
+    const song: Song = {
+      id: 's', title: '⿊暗', pinyinOverrides: { [spotKey(line, 1)]: 'hè', '⿊': 'hè' }, defaultFlow: 'V',
+      sections: [{ id: 'V', type: 'verse', lines: [{ zh: line, pinyin: [] }] }],
+    }
+    const clean = normalizeSong(song)
+    expect(clean.title).toBe('黑暗')
+    expect(clean.sections[0]!.lines[0]!.zh).toBe('在黑暗中我们等待')
+    expect(clean.pinyinOverrides[spotKey('在黑暗中我们等待', 1)]).toBe('hè')
+    expect(clean.pinyinOverrides['黑']).toBe('hè')
+    expect(annotateSong(song).sections[0]!.lines[0]!.pinyin[1]).toBe('hè')
+  })
+
+  it('also folds CJK compatibility ideographs that pinyin-pro does not read', () => {
+    expect(normalizeLyricText('更')).toBe('更')
+    expect(annotateLine('更')).toEqual(['gèng'])
+    expect(polyphonicChoices('更')).toContain('gèng')
   })
 })
 

@@ -1,5 +1,6 @@
 import { pinyin, polyphonic } from 'pinyin-pro'
-import type { LyricLine, Song } from './types'
+import { normalizeHanChar, normalizeLyricText } from './han'
+import type { LyricLine, Song, SongSection } from './types'
 
 const CJK = /\p{Script=Han}/u
 
@@ -74,8 +75,10 @@ function applyChurchWords(chars: string[], out: string[]): void {
 }
 
 export function annotateLine(zh: string, overrides: Record<string, string> = {}): string[] {
-  const chars = [...zh]
-  const all = pinyin(asZhe(zh), {
+  const rawChars = [...zh]
+  const chars = rawChars.map(normalizeHanChar)
+  const normalized = chars.join('')
+  const all = pinyin(asZhe(normalized), {
     type: 'all',
     toneType: 'symbol',
     nonZh: 'spaced',
@@ -92,37 +95,101 @@ export function annotateLine(zh: string, overrides: Record<string, string> = {})
 
   // A song's own overrides are the last word — they beat the church defaults too.
   // One spot (this character in this line) beats the character everywhere.
+  // Stored lines may still carry a Kangxi radical, so a spot key or a
+  // character key is tried in both the original and the standard form.
   return out.map((reading, index) => {
     const char = chars[index]!
+    const raw = rawChars[index]!
     if (!isChinese(char)) return ''
-    return overrides[spotKey(zh, index)] ?? overrides[char] ?? reading
+    return overrides[spotKey(zh, index)]
+      ?? (normalized !== zh ? overrides[spotKey(normalized, index)] : undefined)
+      ?? overrides[raw]
+      ?? overrides[char]
+      ?? reading
   })
 }
 
+/**
+ * Lyrics and title with look-alike Han characters folded to the standard
+ * ones, and pinyin overrides moved onto the rewritten keys so a song already
+ * stored with radicals keeps its manual readings.
+ */
+export function normalizeSong(song: Song): Song {
+  const title = normalizeLyricText(song.title)
+  let sectionsChanged = false
+  const sections = song.sections.map((section) => {
+    let linesChanged = false
+    const lines = section.lines.map((line) => {
+      const zh = normalizeLyricText(line.zh)
+      if (zh === line.zh) return line
+      linesChanged = true
+      return { ...line, zh }
+    })
+    if (!linesChanged) return section
+    sectionsChanged = true
+    return { ...section, lines }
+  })
+  const pinyinOverrides = remapOverrides(song.pinyinOverrides, song.title, song.sections, title, sections)
+  if (title === song.title && !sectionsChanged && pinyinOverrides === song.pinyinOverrides) return song
+  return { ...song, title, sections: sectionsChanged ? sections : song.sections, pinyinOverrides }
+}
+
+function remapOverrides(
+  overrides: Record<string, string>,
+  title: string,
+  sections: SongSection[],
+  nextTitle: string,
+  nextSections: SongSection[],
+): Record<string, string> {
+  const next = { ...overrides }
+  let changed = false
+  const adopt = (from: string, to: string) => {
+    if (from === to || next[from] === undefined || next[to] !== undefined) return
+    next[to] = next[from]!
+    changed = true
+  }
+  for (const key of Object.keys(overrides)) {
+    if (key.includes('|')) continue
+    adopt(key, normalizeHanChar(key))
+  }
+  const rewriteLine = (before: string, after: string) => {
+    if (before === after) return
+    const n = [...before].length
+    for (let i = 0; i < n; i += 1) adopt(spotKey(before, i), spotKey(after, i))
+  }
+  rewriteLine(title, nextTitle)
+  sections.forEach((section, si) => {
+    section.lines.forEach((line, li) => rewriteLine(line.zh, nextSections[si]!.lines[li]!.zh))
+  })
+  return changed ? next : overrides
+}
+
 export function annotateSong(song: Song): Song {
+  const clean = normalizeSong(song)
   return {
-    ...song,
-    sections: song.sections.map((section) => ({
+    ...clean,
+    sections: clean.sections.map((section) => ({
       ...section,
       lines: section.lines.map((line) => ({
         ...line,
-        pinyin: annotateLine(line.zh, song.pinyinOverrides),
+        pinyin: annotateLine(line.zh, clean.pinyinOverrides),
       })),
     })),
   }
 }
 
 export function polyphonicChoices(char: string): string[] {
-  if (!isChinese(char)) return []
+  const standard = normalizeHanChar(char)
+  if (!isChinese(standard)) return []
 
-  const readings = polyphonic(char, {
+  const readings = polyphonic(standard, {
     type: 'array',
     toneType: 'symbol',
   }) as unknown as string[] | string[][]
   const flat = Array.isArray(readings[0]) ? (readings as string[][]).flat() : (readings as string[])
 
   // The church reading leads, so the picker opens on what the song actually uses.
-  const church = CHURCH_CHAR_READINGS[char]
+  const church = CHURCH_CHAR_READINGS[standard]
   return [...new Set(church ? [church, ...flat] : flat)].filter(Boolean)
 }
 

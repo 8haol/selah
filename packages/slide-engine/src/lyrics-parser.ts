@@ -1,3 +1,4 @@
+import { normalizeLyricText } from './han'
 import type { SectionType, SongSection } from './types'
 
 const TYPE_BY_PREFIX: Record<string, SectionType> = {
@@ -96,7 +97,7 @@ export function parseLyrics(text: string): SongSection[] {
       current = open('verse', null)
     }
     blankRun = 0
-    current.lines.push({ zh: line, pinyin: [] })
+    current.lines.push({ zh: normalizeLyricText(line), pinyin: [] })
   }
   return singleVerseAsV(sections.filter((s) => s.lines.length > 0))
 }
