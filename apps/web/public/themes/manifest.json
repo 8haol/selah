@@ -88,5 +88,25 @@
     "avg": "#ede2e6",
     "p95": "#f3eee8",
     "p05": "#e1d9ee"
+  },
+  "night-nativity": {
+    "avg": "#1a2a4b",
+    "p95": "#645f66",
+    "p05": "#0a121f"
+  },
+  "watercolor-dawn": {
+    "avg": "#eddfd1",
+    "p95": "#f8f1df",
+    "p05": "#e59c9f"
+  },
+  "starry-cross": {
+    "avg": "#253245",
+    "p95": "#816443",
+    "p05": "#08142c"
+  },
+  "dusk-rays": {
+    "avg": "#3b2835",
+    "p95": "#98694b",
+    "p05": "#140c19"
   }
 }
