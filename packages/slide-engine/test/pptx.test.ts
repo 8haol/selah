@@ -185,6 +185,18 @@ describe('renderPptx', () => {
       expect(xml.endsWith('</p:timing></p:sld>')).toBe(true)
     }
   })
+  it('times an illustrated looping theme to its own clip length', async () => {
+    const mp4 = fs.readFileSync(path.resolve(__dirname, 'fixtures/tiny.mp4')).toString('base64')
+    const deck = buildDeck({ songs: [song], flows: { s1: 'V1' }, themeId: 'watercolor-dawn' })
+    const bytes = await renderPptxBytes(deck, {
+      backgroundDataUrl: `data:image/jpeg;base64,${JPEG_B64}`,
+      videoDataUrl: `data:video/mp4;base64,${mp4}`,
+    })
+    const zip = await JSZip.loadAsync(bytes)
+    const xml = await zip.file('ppt/slides/slide2.xml')!.async('string')
+    expect(xml).toContain('<p:cTn id="6" dur="8000" fill="hold"/>')
+    expect(xml).toContain('repeatCount="indefinite"')
+  })
   it('names the file with date, first title and count', () => {
     const deck = buildDeck({ songs: [song], flows: {}, themeId: 'night' })
     const name = deckFileName({ ...deck, meta: { ...deck.meta, generatedAt: '2026-09-27T09:00:00.000Z' } }, ['耶和华是我的牧者', '第二首'])
