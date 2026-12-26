@@ -1,6 +1,6 @@
 'use client'
 import { useMemo, useState, useTransition } from 'react'
-import { BUILTIN_THEMES, annotateLine, themeCategory, type Slide } from '@selah/slide-engine'
+import { BUILTIN_THEMES, annotateLine, luminance, themeCategory, type Slide } from '@selah/slide-engine'
 import { Chip, InlineError, cx } from '@/core/ui'
 import { SlideView } from './SlideView'
 import { setDefaultThemeId } from '../setlist-actions'
@@ -57,7 +57,10 @@ export function ThemeGallery({ defaultThemeId }: { defaultThemeId: string }) {
               >
                 <SlideView slide={sample} theme={t} static frameClassName="" />
                 {themeCategory(t) === '动态' && (
-                  <span className="absolute bottom-2 right-3 font-mono text-[10px] text-white/60">动态 · 循环播放</span>
+                  <span className={cx(
+                    'absolute bottom-2 right-3 font-mono text-[10px]',
+                    luminance(t.background.approxColor) > 0.5 ? 'text-black/55' : 'text-white/60',
+                  )}>动态 · 循环播放</span>
                 )}
               </button>
               <div className="flex items-center gap-2.5">
