@@ -20,7 +20,7 @@ Selah was built for a Mandarin-speaking congregation in London, where lyric slid
   - Decks are generated with pptxgenjs.
   - The output is then post-processed at the XML level. This deduplicates shared media and injects PowerPoint's own autoplay/loop timing tree, so the video backgrounds loop on their own.
   - The findings behind these choices are in the [Phase 0 spike](spikes/pptx-pinyin/FINDINGS.md).
-- **Contrast-checked themes** — [`contrast.ts`](packages/slide-engine/src/contrast.ts) and [`themes.ts`](packages/slide-engine/src/themes.ts). There are 17 themes: 12 still and 5 looping video. The backgrounds are rendered procedurally by [`build-backgrounds.mjs`](packages/slide-engine/scripts/build-backgrounds.mjs), and every theme is checked against a contrast floor.
+- **Contrast-checked themes** — [`contrast.ts`](packages/slide-engine/src/contrast.ts) and [`themes.ts`](packages/slide-engine/src/themes.ts). There are 22 themes: 12 still and 10 looping video. Still backgrounds and the six procedural loops are rendered by [`build-backgrounds.mjs`](packages/slide-engine/scripts/build-backgrounds.mjs) and [`build-videos.mjs`](packages/slide-engine/scripts/build-videos.mjs); four illustrated loops are committed pre-rendered. Every theme is checked against a contrast floor.
 - **Sheet-music recognition** — [`apps/web/app/api/worship/recognize`](apps/web/app/api/worship/recognize/route.ts). Photograph a score (staff or numbered notation) and a vision model returns the title, sections and the sung order with repeats expanded, validated against a zod schema.
 - **Zero-setup local dev** — Postgres via Neon in production and PGlite in-process locally, both behind Drizzle ([`apps/web/db`](apps/web/db)). `pnpm dev` needs no database.
 
