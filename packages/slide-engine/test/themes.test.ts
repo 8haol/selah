@@ -7,13 +7,17 @@ import { assertThemeContrast, contrastRatio, type MeasuredBackground } from '../
 const IDS = [
   'night', 'sanctuary', 'deep', 'meadow', 'dawn', 'paper', 'cross-dawn', 'cross-glow', 'rays', 'stained-glass', 'dove', 'candle',
   'flow-deep', 'flow-sanctuary', 'clouds', 'flow-dawn', 'rays-motion', 'bokeh',
+  'night-nativity', 'watercolor-dawn', 'starry-cross', 'dusk-rays',
 ]
+const LOOP_MS: Record<string, number> = {
+  'night-nativity': 8_042, 'watercolor-dawn': 8_000, 'starry-cross': 8_042, 'dusk-rays': 8_042,
+}
 const manifestPath = path.resolve(__dirname, '../../../apps/web/public/themes/manifest.json')
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, Omit<MeasuredBackground, 'id'>>
 const publicFile = (src: string) => path.resolve(__dirname, '../../../apps/web/public', src.slice(1))
 
 describe('BUILTIN_THEMES', () => {
-  it('has the eighteen themes in order, static first then dynamic', () => {
+  it('has the twenty-two themes in order, static first then dynamic', () => {
     expect(BUILTIN_THEMES.map((t) => t.id)).toEqual(IDS)
     expect(BUILTIN_THEMES.slice(0, 12).every((t) => t.background.kind === 'image')).toBe(true)
     expect(BUILTIN_THEMES.slice(12).every((t) => t.background.kind === 'video')).toBe(true)
@@ -47,20 +51,20 @@ describe('BUILTIN_THEMES', () => {
       } else {
         expect(t.background.src).toBe(`/themes/video/${t.id}.mp4`)
         expect(t.background.poster).toBe(`/themes/video/${t.id}.jpg`)
-        expect(t.background.durationMs).toBe(24_000)
+        expect(t.background.durationMs).toBe(LOOP_MS[t.id] ?? 24_000)
       }
     }
   })
-  it('keeps every dynamic background under 2.5 MB and the set under 12 MB', () => {
+  it('keeps every dynamic background under 2.5 MB and the set under 20 MB', () => {
     const videos = BUILTIN_THEMES.filter((t) => t.background.kind === 'video')
-    expect(videos.length).toBe(6)
+    expect(videos.length).toBe(10)
     let total = 0
     for (const t of videos) {
       const bytes = fs.statSync(publicFile(t.background.src)).size
       expect(bytes, t.id).toBeLessThanOrEqual(2.5 * 1024 * 1024)
       total += bytes
     }
-    expect(total).toBeLessThanOrEqual(12 * 1024 * 1024)
+    expect(total).toBeLessThanOrEqual(20 * 1024 * 1024)
   })
   it('getTheme throws on unknown id', () => { expect(() => getTheme('nope')).toThrow() })
 })

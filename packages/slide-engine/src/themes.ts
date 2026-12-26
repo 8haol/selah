@@ -130,6 +130,30 @@ export const BUILTIN_THEMES: Theme[] = [
     colors: { zh: '#FFFFFF', pinyin: '#FFFFFF', title: '#FFFFFF', rule: '#FFD27A', badge: '#FFF0D6', meta: '#C9C2B0' },
     shadow: dark('#05070F', 0.65), ...base,
   },
+  {
+    id: 'night-nativity', name: '星夜马槽', description: '深蓝星夜里，马槽与引路的星轻轻发光，循环播放。',
+    background: { kind: 'video', src: '/themes/video/night-nativity.mp4', poster: '/themes/video/night-nativity.jpg', approxColor: '#1a2a4b', durationMs: 8_042 },
+    colors: { zh: '#FFFFFF', pinyin: '#FFFFFF', title: '#FFFFFF', rule: '#F6C86A', badge: '#FFE7C2', meta: '#E8C9A8' },
+    shadow: dark('#020814', 0.65), ...base,
+  },
+  {
+    id: 'watercolor-dawn', name: '水彩晨光', description: '水彩晕染的晨光山丘，深色文字。适合灯光较亮的房间，循环播放。',
+    background: { kind: 'video', src: '/themes/video/watercolor-dawn.mp4', poster: '/themes/video/watercolor-dawn.jpg', approxColor: '#eddfd1', durationMs: 8_000 },
+    colors: { zh: '#1E1B3A', pinyin: '#1E1B3A', title: '#1E1B3A', rule: '#7A5FBF', badge: '#3C3468', meta: '#5B4A8A' },
+    shadow: { color: '#FFFFFF', opacity: 0.5 }, ...base,
+  },
+  {
+    id: 'starry-cross', name: '星空十架', description: '星空下远山上的发光十字架，循环播放。',
+    background: { kind: 'video', src: '/themes/video/starry-cross.mp4', poster: '/themes/video/starry-cross.jpg', approxColor: '#253245', durationMs: 8_042 },
+    colors: { zh: '#FFFFFF', pinyin: '#FFFFFF', title: '#FFFFFF', rule: '#FFF4D6', badge: '#E4ECFF', meta: '#AFC0E8' },
+    shadow: dark('#000000', 0.6), ...base,
+  },
+  {
+    id: 'dusk-rays', name: '暮光光束', description: '暮紫云层间落下金色光束，循环播放。',
+    background: { kind: 'video', src: '/themes/video/dusk-rays.mp4', poster: '/themes/video/dusk-rays.jpg', approxColor: '#3b2835', durationMs: 8_042 },
+    colors: { zh: '#FFFFFF', pinyin: '#FFFFFF', title: '#FFFFFF', rule: '#E9C877', badge: '#FFF0C8', meta: '#C9C2A8' },
+    shadow: dark('#140C19', 0.65), ...base,
+  },
 ]
 
 export function getTheme(id: string): Theme {

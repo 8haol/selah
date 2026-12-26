@@ -1,4 +1,6 @@
-// Procedural dynamic (video) backgrounds for the five 动态 themes.
+// Procedural dynamic (video) backgrounds for the six procedural 动态 themes.
+// The four illustrated loops (night-nativity, watercolor-dawn, starry-cross,
+// dusk-rays) are committed pre-rendered assets; this script never writes them.
 //
 // Every mode is a seamless loop: time travels round a circle in the last two
 // dimensions of a 4D simplex-noise field (see lib/procedural.mjs), and anything
@@ -19,7 +21,7 @@
 // or as "busy". The loop radius comes from the speed and the loop length:
 // circumference 2πR covered in SECONDS  =>  R = speed * SECONDS / 2π.
 //
-// usage: node scripts/build-videos.mjs [id ...]      (default: all five)
+// usage: node scripts/build-videos.mjs [id ...]      (default: all six procedural)
 //        OUT_DIR=/tmp/x SECONDS=6 node scripts/build-videos.mjs bokeh   (preview, no manifest)
 import { spawn } from 'node:child_process'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
@@ -313,6 +315,9 @@ async function buildPoster(theme, mp4, outDir) {
 if (isMainThread) {
   const { measureBackground, updateManifest, THEMES_DIR } = await import('./measure.mjs')
   const only = process.argv.slice(2)
+  const illustrated = ['night-nativity', 'watercolor-dawn', 'starry-cross', 'dusk-rays']
+  const blocked = only.filter((id) => illustrated.includes(id))
+  if (blocked.length) throw new Error(`illustrated video themes are pre-rendered and are not rebuilt here: ${blocked.join(', ')}`)
   const selected = only.length ? themes.filter((t) => only.includes(t.id)) : themes
   if (!selected.length) throw new Error(`no such video theme: ${only.join(', ')}`)
 

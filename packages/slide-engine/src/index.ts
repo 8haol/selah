@@ -4,7 +4,7 @@ export { parseFlow, expandFlow, describeFlow, pruneFlow, FlowError } from './flo
 export type { FlowStep } from './flow'
 export { annotateLine, annotateSong, polyphonicChoices, isChinese, joinPinyin, stripPinyin, stripEnglish, spotKey, isPinyinFor, normalizeSong } from './pinyin'
 export { normalizeHanChar, normalizeLyricText } from './han'
-export { contrastRatio, assertThemeContrast } from './contrast'
+export { contrastRatio, assertThemeContrast, luminance } from './contrast'
 export { BUILTIN_THEMES, getTheme, tunedTheme, themeCategory, slideTheme } from './themes'
 export * from './layout'
 export { buildDeck, songMeta, paginateLines } from './deck'
